@@ -85,13 +85,13 @@ def track_echoes(datasets, config=StormConfig(), *, corridor=None):
             raise ValueError("Expected native 2-D reflectivity in dBZ")
         reflectivity = ds.reflectivity.values
         valid = np.isfinite(reflectivity)
-        labels, _ = ndimage.label(valid & (reflectivity >= config.threshold_dbz), np.ones((3, 3)))
-        totals = np.bincount(labels.ravel(), weights=area.ravel())
+        raw_labels, _ = ndimage.label(valid & (reflectivity >= config.threshold_dbz), np.ones((3, 3)))
+        totals = np.bincount(raw_labels.ravel(), weights=area.ravel())
         ids = np.flatnonzero(totals[1:] >= config.minimum_area_km2) + 1
-        qualifying = np.isin(labels, ids)
-        sub_area = (labels > 0) & ~qualifying
+        qualifying = np.isin(raw_labels, ids)
+        sub_area = (raw_labels > 0) & ~qualifying
         sub_area_distance = ndimage.distance_transform_edt(~sub_area, sampling=spacing) if sub_area.any() else None
-        labels = np.where(qualifying, labels, 0)
+        labels = np.where(qualifying, raw_labels, 0)
         edge_distance = _neighbors(valid, spacing)
         delta = (time - previous["time"]).total_seconds() / 3600 if previous else None
         if delta is not None and delta <= 0:
@@ -129,12 +129,28 @@ def track_echoes(datasets, config=StormConfig(), *, corridor=None):
                     child["parents"].append({"id": parent["id"], "distance_m": float(distance),
                                              "overlap_km2": overlap})
                     parent["children"].append(child["id"])
+                if not parent["children"] and np.min(edge_distance[footprint]) > motion and not parent["near_boundary"]:
+                    labels_in_range = np.unique(raw_labels[sub_area & (distances <= motion)])
+                    if labels_in_range.size:
+                        evidence = []
+                        for label in labels_in_range:
+                            cells = raw_labels == label
+                            evidence.append({"native_label": int(label), "area_km2": float(totals[label]),
+                                             "distance_m": float(np.min(distances[cells])),
+                                             "overlap_km2": float(area[footprint & cells].sum()),
+                                             "max_dbz": float(np.max(reflectivity[cells]))})
+                        parent["sub_area_successors"] = evidence
+                        parent["end_association_uncertain"] = True
             for j, parent in previous["objects"].items():
                 if not parent["children"]:
                     # Unknown coverage within the plausible displacement envelope prevents a dissipation inference.
                     observable = np.min(edge_distance[previous["labels"] == j]) > motion
-                    parent["end_event"] = ("dissipation_candidate" if observable and not parent["near_boundary"]
-                                           else "boundary_exit_or_coverage_loss_candidate")
+                    if not observable or parent["near_boundary"]:
+                        parent["end_event"] = "boundary_exit_or_coverage_loss_candidate"
+                    elif parent.get("sub_area_successors"):
+                        parent["end_event"] = "sub_area_successor_candidate"
+                    else:
+                        parent["end_event"] = "dissipation_candidate"
                 elif len(parent["children"]) > 1:
                     overlapping_children = sum(
                         any(link["id"] == parent["id"] and link["overlap_km2"] > 0 for link in child["parents"])
