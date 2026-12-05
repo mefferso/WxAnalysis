@@ -1,0 +1,388 @@
+{
+  "tracking": [
+    {
+      "model": "hrrr",
+      "initialization": "2026-12-05T00:00:00+00:00",
+      "resolution_km": 3.0,
+      "threshold_dbz": 25,
+      "minimum_area_km2": 100,
+      "frames": 28,
+      "objects": 1436,
+      "corridor_objects": 133,
+      "corridor_first_sample": "2026-12-05T22:00:00+00:00",
+      "corridor_last_sample": "2026-12-06T21:00:00+00:00",
+      "corridor_entry_candidates": 0,
+      "corridor_uncertain_associations": 133,
+      "corridor_events": {
+        "ambiguous_association": 117,
+        "merge_candidate": 16
+      },
+      "corridor_end_events": {
+        "ambiguous_association": 92,
+        "linked": 2,
+        "dissipation_candidate": 1,
+        "split_candidate": 23,
+        "end_of_record": 15
+      },
+      "maximum_speed_ms": 30
+    },
+    {
+      "model": "hrrr",
+      "initialization": "2026-12-05T00:00:00+00:00",
+      "resolution_km": 3.0,
+      "threshold_dbz": 35,
+      "minimum_area_km2": 100,
+      "frames": 28,
+      "objects": 938,
+      "corridor_objects": 82,
+      "corridor_first_sample": "2026-12-05T23:00:00+00:00",
+      "corridor_last_sample": "2026-12-06T21:00:00+00:00",
+      "corridor_entry_candidates": 0,
+      "corridor_uncertain_associations": 82,
+      "corridor_events": {
+        "ambiguous_association": 74,
+        "local_initiation_candidate": 1,
+        "merge_candidate": 7
+      },
+      "corridor_end_events": {
+        "ambiguous_association": 65,
+        "dissipation_candidate": 2,
+        "linked": 1,
+        "split_candidate": 8,
+        "end_of_record": 6
+      },
+      "maximum_speed_ms": 30
+    },
+    {
+      "model": "hrrr",
+      "initialization": "2026-12-05T00:00:00+00:00",
+      "resolution_km": 3.0,
+      "threshold_dbz": 40,
+      "minimum_area_km2": 100,
+      "frames": 28,
+      "objects": 688,
+      "corridor_objects": 43,
+      "corridor_first_sample": "2026-12-06T07:00:00+00:00",
+      "corridor_last_sample": "2026-12-06T21:00:00+00:00",
+      "corridor_entry_candidates": 0,
+      "corridor_uncertain_associations": 43,
+      "corridor_events": {
+        "ambiguous_association": 42,
+        "merge_candidate": 1
+      },
+      "corridor_end_events": {
+        "ambiguous_association": 39,
+        "dissipation_candidate": 1,
+        "split_candidate": 1,
+        "end_of_record": 2
+      },
+      "maximum_speed_ms": 30
+    },
+    {
+      "model": "rap",
+      "initialization": "2026-12-04T21:00:00+00:00",
+      "resolution_km": 13.0,
+      "threshold_dbz": 25,
+      "minimum_area_km2": 100,
+      "frames": 28,
+      "objects": 1050,
+      "corridor_objects": 72,
+      "corridor_first_sample": "2026-12-05T18:00:00+00:00",
+      "corridor_last_sample": "2026-12-06T21:00:00+00:00",
+      "corridor_entry_candidates": 0,
+      "corridor_uncertain_associations": 72,
+      "corridor_events": {
+        "initial_frame": 2,
+        "persistence_candidate": 1,
+        "ambiguous_association": 49,
+        "merge_candidate": 20
+      },
+      "corridor_end_events": {
+        "dissipation_candidate": 2,
+        "linked": 4,
+        "ambiguous_association": 45,
+        "split_candidate": 17,
+        "end_of_record": 4
+      },
+      "maximum_speed_ms": 30
+    },
+    {
+      "model": "rap",
+      "initialization": "2026-12-04T21:00:00+00:00",
+      "resolution_km": 13.0,
+      "threshold_dbz": 35,
+      "minimum_area_km2": 100,
+      "frames": 28,
+      "objects": 760,
+      "corridor_objects": 57,
+      "corridor_first_sample": "2026-12-06T00:00:00+00:00",
+      "corridor_last_sample": "2026-12-06T21:00:00+00:00",
+      "corridor_entry_candidates": 0,
+      "corridor_uncertain_associations": 57,
+      "corridor_events": {
+        "ambiguous_association": 52,
+        "local_initiation_candidate": 1,
+        "merge_candidate": 4
+      },
+      "corridor_end_events": {
+        "linked": 2,
+        "dissipation_candidate": 1,
+        "ambiguous_association": 45,
+        "split_candidate": 6,
+        "end_of_record": 3
+      },
+      "maximum_speed_ms": 30
+    },
+    {
+      "model": "rap",
+      "initialization": "2026-12-04T21:00:00+00:00",
+      "resolution_km": 13.0,
+      "threshold_dbz": 40,
+      "minimum_area_km2": 100,
+      "frames": 28,
+      "objects": 103,
+      "corridor_objects": 2,
+      "corridor_first_sample": "2026-12-06T10:00:00+00:00",
+      "corridor_last_sample": "2026-12-06T14:00:00+00:00",
+      "corridor_entry_candidates": 0,
+      "corridor_uncertain_associations": 2,
+      "corridor_events": {
+        "ambiguous_association": 1,
+        "local_initiation_candidate": 1
+      },
+      "corridor_end_events": {
+        "linked": 1,
+        "dissipation_candidate": 1
+      },
+      "maximum_speed_ms": 30
+    },
+    {
+      "model": "rrfs",
+      "initialization": "2026-12-05T00:00:00+00:00",
+      "resolution_km": 3.0,
+      "threshold_dbz": 25,
+      "minimum_area_km2": 100,
+      "frames": 28,
+      "objects": 1470,
+      "corridor_objects": 76,
+      "corridor_first_sample": "2026-12-05T20:00:00+00:00",
+      "corridor_last_sample": "2026-12-06T21:00:00+00:00",
+      "corridor_entry_candidates": 0,
+      "corridor_uncertain_associations": 76,
+      "corridor_events": {
+        "local_initiation_candidate": 3,
+        "ambiguous_association": 66,
+        "merge_candidate": 7
+      },
+      "corridor_end_events": {
+        "ambiguous_association": 60,
+        "split_candidate": 7,
+        "linked": 3,
+        "end_of_record": 6
+      },
+      "maximum_speed_ms": 30
+    },
+    {
+      "model": "rrfs",
+      "initialization": "2026-12-05T00:00:00+00:00",
+      "resolution_km": 3.0,
+      "threshold_dbz": 35,
+      "minimum_area_km2": 100,
+      "frames": 28,
+      "objects": 709,
+      "corridor_objects": 28,
+      "corridor_first_sample": "2026-12-05T21:00:00+00:00",
+      "corridor_last_sample": "2026-12-06T21:00:00+00:00",
+      "corridor_entry_candidates": 0,
+      "corridor_uncertain_associations": 28,
+      "corridor_events": {
+        "local_initiation_candidate": 1,
+        "persistence_candidate": 1,
+        "ambiguous_association": 26
+      },
+      "corridor_end_events": {
+        "linked": 3,
+        "ambiguous_association": 21,
+        "split_candidate": 1,
+        "end_of_record": 3
+      },
+      "maximum_speed_ms": 30
+    },
+    {
+      "model": "rrfs",
+      "initialization": "2026-12-05T00:00:00+00:00",
+      "resolution_km": 3.0,
+      "threshold_dbz": 40,
+      "minimum_area_km2": 100,
+      "frames": 28,
+      "objects": 551,
+      "corridor_objects": 23,
+      "corridor_first_sample": "2026-12-05T21:00:00+00:00",
+      "corridor_last_sample": "2026-12-06T21:00:00+00:00",
+      "corridor_entry_candidates": 0,
+      "corridor_uncertain_associations": 23,
+      "corridor_events": {
+        "local_initiation_candidate": 2,
+        "persistence_candidate": 1,
+        "ambiguous_association": 20
+      },
+      "corridor_end_events": {
+        "linked": 4,
+        "ambiguous_association": 18,
+        "end_of_record": 1
+      },
+      "maximum_speed_ms": 30
+    }
+  ],
+  "matched_environment": {
+    "status": "insufficient_common_coverage",
+    "valid_time": "2026-12-06T04:00:00+00:00",
+    "history_hours": 2,
+    "common_samples": 1,
+    "total_samples": 90,
+    "common_fraction": 0.011111111111111112,
+    "common_area_km2": 225,
+    "per_model_quiet_samples": {
+      "hrrr": 72,
+      "rap": 3,
+      "rrfs": 36
+    },
+    "points_lon_lat": [
+      [
+        -91.161344,
+        31.049281
+      ]
+    ],
+    "means": {},
+    "metadata": {
+      "hrrr": {
+        "temperature_2m": {
+          "units": "K",
+          "wind_orientation": ""
+        },
+        "dewpoint_2m": {
+          "units": "K",
+          "wind_orientation": ""
+        },
+        "wind_speed_10m": {
+          "units": "m/s",
+          "wind_orientation": null
+        }
+      },
+      "rap": {
+        "temperature_2m": {
+          "units": "K",
+          "wind_orientation": ""
+        },
+        "dewpoint_2m": {
+          "units": "K",
+          "wind_orientation": ""
+        },
+        "wind_speed_10m": {
+          "units": "m/s",
+          "wind_orientation": null
+        }
+      },
+      "rrfs": {
+        "temperature_2m": {
+          "units": "K",
+          "wind_orientation": ""
+        },
+        "dewpoint_2m": {
+          "units": "K",
+          "wind_orientation": ""
+        },
+        "wind_speed_10m": {
+          "units": "m/s",
+          "wind_orientation": null
+        }
+      }
+    }
+  },
+  "sensitivity_15ms": [
+    {
+      "model": "hrrr",
+      "initialization": "2026-12-05T00:00:00+00:00",
+      "resolution_km": 3.0,
+      "threshold_dbz": 35.0,
+      "minimum_area_km2": 100,
+      "maximum_speed_ms": 15.0,
+      "frames": 28,
+      "objects": 938,
+      "corridor_objects": 82,
+      "corridor_first_sample": "2026-12-05T23:00:00+00:00",
+      "corridor_last_sample": "2026-12-06T21:00:00+00:00",
+      "corridor_entry_candidates": 0,
+      "corridor_uncertain_associations": 82,
+      "corridor_events": {
+        "unassociated_growth_candidate": 1,
+        "local_initiation_candidate": 5,
+        "ambiguous_association": 69,
+        "merge_candidate": 7
+      },
+      "corridor_end_events": {
+        "linked": 3,
+        "ambiguous_association": 60,
+        "dissipation_candidate": 5,
+        "split_candidate": 8,
+        "end_of_record": 6
+      }
+    },
+    {
+      "model": "rap",
+      "initialization": "2026-12-04T21:00:00+00:00",
+      "resolution_km": 13.0,
+      "threshold_dbz": 35.0,
+      "minimum_area_km2": 100,
+      "maximum_speed_ms": 15.0,
+      "frames": 28,
+      "objects": 760,
+      "corridor_objects": 57,
+      "corridor_first_sample": "2026-12-06T00:00:00+00:00",
+      "corridor_last_sample": "2026-12-06T21:00:00+00:00",
+      "corridor_entry_candidates": 0,
+      "corridor_uncertain_associations": 57,
+      "corridor_events": {
+        "ambiguous_association": 46,
+        "local_initiation_candidate": 4,
+        "persistence_candidate": 1,
+        "merge_candidate": 4,
+        "split_candidate": 2
+      },
+      "corridor_end_events": {
+        "linked": 15,
+        "dissipation_candidate": 3,
+        "ambiguous_association": 30,
+        "split_candidate": 6,
+        "end_of_record": 3
+      }
+    },
+    {
+      "model": "rrfs",
+      "initialization": "2026-12-05T00:00:00+00:00",
+      "resolution_km": 3.0,
+      "threshold_dbz": 35.0,
+      "minimum_area_km2": 100,
+      "maximum_speed_ms": 15.0,
+      "frames": 28,
+      "objects": 709,
+      "corridor_objects": 28,
+      "corridor_first_sample": "2026-12-05T21:00:00+00:00",
+      "corridor_last_sample": "2026-12-06T21:00:00+00:00",
+      "corridor_entry_candidates": 1,
+      "corridor_uncertain_associations": 28,
+      "corridor_events": {
+        "local_initiation_candidate": 5,
+        "persistence_candidate": 3,
+        "ambiguous_association": 20
+      },
+      "corridor_end_events": {
+        "linked": 5,
+        "dissipation_candidate": 1,
+        "ambiguous_association": 18,
+        "split_candidate": 1,
+        "end_of_record": 3
+      }
+    }
+  ]
+}
