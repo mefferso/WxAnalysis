@@ -1,163 +1,132 @@
 {
   "schema_version": 1,
-  "event": "Phase 2 general multi-cycle validation",
-  "created_at": "2026-12-05T04:43:42.875834+00:00",
+  "event": "Phase 3 RAP accumulation verification",
+  "created_at": "2026-12-05T05:23:21.090430+00:00",
   "status": "complete",
   "bounds_west_south_east_north": [
-    -93,
-    28,
-    -87,
-    33
+    -92.0,
+    29.0,
+    -89.8,
+    32.0
   ],
-  "package": "general",
+  "package": "convection",
   "models": {
-    "hrrr": {
-      "requested_cycle_count": 2,
-      "cycles": [
-        "2026-12-05T03:00:00+00:00",
-        "2026-12-05T02:00:00+00:00"
-      ],
-      "errors": []
-    },
     "rap": {
-      "requested_cycle_count": 2,
+      "requested_cycle_count": 1,
       "cycles": [
-        "2026-12-05T03:00:00+00:00",
-        "2026-12-05T02:00:00+00:00"
-      ],
-      "errors": []
-    },
-    "rrfs": {
-      "requested_cycle_count": 2,
-      "cycles": [
-        "2026-12-05T03:00:00+00:00",
-        "2026-12-05T00:00:00+00:00"
+        "2026-12-04T21:00:00+00:00"
       ],
       "errors": []
     }
   },
-  "requested_leads": [
-    0,
-    3,
-    6
+  "requested_leads": [],
+  "requested_valid_times": [
+    "2026-12-06T09:00:00+00:00",
+    "2026-12-06T12:00:00+00:00"
   ],
-  "requested_valid_times": [],
+  "exact_coverage": [
+    {
+      "model": "rap",
+      "initialization": "2026-12-04T21:00:00+00:00",
+      "valid_time": "2026-12-06T09:00:00+00:00",
+      "lead_hour": 36,
+      "status": "complete",
+      "products": {
+        "grid": "complete"
+      }
+    },
+    {
+      "model": "rap",
+      "initialization": "2026-12-04T21:00:00+00:00",
+      "valid_time": "2026-12-06T12:00:00+00:00",
+      "lead_hour": 39,
+      "status": "complete",
+      "products": {
+        "grid": "complete"
+      }
+    }
+  ],
   "processed_leads": {
-    "hrrr": [
-      0,
-      3,
-      6
-    ],
     "rap": [
-      0,
-      3,
-      6
-    ],
-    "rrfs": [
-      0,
-      3,
-      6
+      36,
+      39
     ]
   },
   "valid_time_range": [
-    "2026-12-05T00:00:00+00:00",
-    "2026-12-05T09:00:00+00:00"
+    "2026-12-06T09:00:00+00:00",
+    "2026-12-06T12:00:00+00:00"
   ],
   "unavailable_leads": [],
   "manifest": "published/latest/manifest.json",
   "artifact": {
-    "name": "wxanalysis-47480044005-1",
-    "id": 15916115168,
-    "run_id": 47480044005,
-    "url": "https://github.com/mefferso/WxAnalysis/actions/runs/47480044005/artifacts/15916115168",
+    "name": "wxanalysis-47483521105-1",
+    "id": 15916514166,
+    "run_id": 47483521105,
+    "url": "https://github.com/mefferso/WxAnalysis/actions/runs/47483521105/artifacts/15916514166",
     "retention_days": 30,
-    "expected_expiration": "2027-01-04T04:43:42.875834+00:00",
-    "download": "gh run download 47480044005 -R mefferso/WxAnalysis -n wxanalysis-47480044005-1",
-    "uncompressed_size_bytes": 62080131
+    "expected_expiration": "2027-01-04T05:23:21.090430+00:00",
+    "download": "gh run download 47483521105 -R mefferso/WxAnalysis -n wxanalysis-47483521105-1",
+    "uncompressed_size_bytes": 258029
   },
   "point_csvs": {
-    "KAEX": {
-      "path": "published/latest/KAEX.csv",
-      "rows": 704,
-      "available_rows": 704,
-      "truncated": false
-    },
     "KASD": {
       "path": "published/latest/KASD.csv",
-      "rows": 704,
-      "available_rows": 704,
+      "rows": 12,
+      "available_rows": 12,
       "truncated": false
     },
     "KBTR": {
       "path": "published/latest/KBTR.csv",
-      "rows": 704,
-      "available_rows": 704,
-      "truncated": false
-    },
-    "KGPT": {
-      "path": "published/latest/KGPT.csv",
-      "rows": 704,
-      "available_rows": 704,
+      "rows": 12,
+      "available_rows": 12,
       "truncated": false
     },
     "KHDC": {
       "path": "published/latest/KHDC.csv",
-      "rows": 704,
-      "available_rows": 704,
+      "rows": 12,
+      "available_rows": 12,
       "truncated": false
     },
     "KHUM": {
       "path": "published/latest/KHUM.csv",
-      "rows": 704,
-      "available_rows": 704,
-      "truncated": false
-    },
-    "KJAN": {
-      "path": "published/latest/KJAN.csv",
-      "rows": 704,
-      "available_rows": 704,
+      "rows": 12,
+      "available_rows": 12,
       "truncated": false
     },
     "KLFT": {
       "path": "published/latest/KLFT.csv",
-      "rows": 704,
-      "available_rows": 704,
+      "rows": 12,
+      "available_rows": 12,
       "truncated": false
     },
     "KLIX": {
       "path": "published/latest/KLIX.csv",
-      "rows": 704,
-      "available_rows": 704,
+      "rows": 12,
+      "available_rows": 12,
       "truncated": false
     },
     "KMCB": {
       "path": "published/latest/KMCB.csv",
-      "rows": 704,
-      "available_rows": 704,
+      "rows": 12,
+      "available_rows": 12,
       "truncated": false
     },
     "KMSY": {
       "path": "published/latest/KMSY.csv",
-      "rows": 704,
-      "available_rows": 704,
+      "rows": 12,
+      "available_rows": 12,
       "truncated": false
     },
     "KNBG": {
       "path": "published/latest/KNBG.csv",
-      "rows": 704,
-      "available_rows": 704,
+      "rows": 12,
+      "available_rows": 12,
       "truncated": false
     },
     "KNEW": {
       "path": "published/latest/KNEW.csv",
-      "rows": 704,
-      "available_rows": 704,
-      "truncated": false
-    },
-    "KPQL": {
-      "path": "published/latest/KPQL.csv",
-      "rows": 704,
-      "available_rows": 704,
+      "rows": 12,
+      "available_rows": 12,
       "truncated": false
     }
   }
