@@ -25,3 +25,25 @@ At 35 dBZ and 100 km², the first qualifying object intersected the corridor at 
 The 04Z environmental test had 90 lattice points. HRRR, RAP and RRFS individually retained 72, 3 and 36 quiet points, respectively. Their intersection retained **one out of 90 points**, approximately 225 km². The comparison correctly declined to report matched means. Individual-model means from different geographic samples cannot resolve the timing mechanism in this case.
 
 Repeat with `--thresholds 35 --maximum-speed-ms 15` to test sensitivity. Reducing the search bound from 30 to 15 m/s produced one possible RRFS corridor entry and more unlinked interior growth candidates, without resolving associations. The summary includes both settings. This sensitivity is a reason to preserve alternative links and avoid describing any particular object as continuously tracked through the lull.
+
+## Phase 4 graph and quiet-history checks
+
+A qualifying detection within motion range of a previously sub-area echo now receives
+`sub_area_precursor_candidate` when no qualifying parent can be linked and coverage
+permits the comparison. The graph still applies the configured physical-area minimum to
+its nodes. Multiple canonical exact-hour total-precipitation fields veto the matched
+sample, even when their values happen to agree. The status `ambiguous_hourly_qpf`
+includes the model, valid time and sorted variable names.
+
+Graph IDs include a lineage hash over the model, product, cycle, physical grid,
+all tracking settings and corridor, followed by the valid UTC time and label.
+Repeat exports of the same lineage and frame use the same ID. An export combining
+different configurations should preserve the `lineage_id` and parent/child references.
+
+A fresh NOAA rerun of the 84 hourly model frames and three 04Z environmental
+snapshots produced 7,705 unique IDs from 7,705 nodes and 57,592 candidate edges.
+Every edge resolved within its lineage in both directions. Fifty-three qualifying
+detections had an ambiguous sub-area precursor across the three thresholds.
+The 35 dBZ corridor ordering and counts were preserved (RRFS 21Z, 28; HRRR 23Z,
+82; RAP 00Z, 57). The matched-environment calculation still retained one of 90
+lattice points and withheld the means.

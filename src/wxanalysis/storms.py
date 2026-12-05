@@ -1,7 +1,9 @@
 """Conservative native-grid echo associations and matched quiet-environment sampling."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+import json
 import math
 
 import numpy as np
@@ -66,6 +68,11 @@ def track_echoes(datasets, config=StormConfig(), *, corridor=None):
     first = ordered[0]
     first_grid = physical_grid_id(first)
     lineage = tuple(first.attrs[key] for key in ("model", "product", "initialization"))
+    settings = {name: float(value) for name, value in asdict(config).items()}
+    corridor = None if corridor is None else tuple(map(float, corridor))
+    lineage_id = sha256(json.dumps(
+        [*lineage, first_grid, settings, corridor], sort_keys=True, separators=(",", ":")
+    ).encode()).hexdigest()
     area, spacing = _geometry(first)
     region = np.ones(area.shape, bool) if corridor is None else _bbox(first, corridor)
     tracks, previous, penultimate = [], None, None
@@ -81,7 +88,10 @@ def track_echoes(datasets, config=StormConfig(), *, corridor=None):
         labels, _ = ndimage.label(valid & (reflectivity >= config.threshold_dbz), np.ones((3, 3)))
         totals = np.bincount(labels.ravel(), weights=area.ravel())
         ids = np.flatnonzero(totals[1:] >= config.minimum_area_km2) + 1
-        labels = np.where(np.isin(labels, ids), labels, 0)
+        qualifying = np.isin(labels, ids)
+        sub_area = (labels > 0) & ~qualifying
+        sub_area_distance = ndimage.distance_transform_edt(~sub_area, sampling=spacing) if sub_area.any() else None
+        labels = np.where(qualifying, labels, 0)
         edge_distance = _neighbors(valid, spacing)
         delta = (time - previous["time"]).total_seconds() / 3600 if previous else None
         if delta is not None and delta <= 0:
@@ -94,7 +104,9 @@ def track_echoes(datasets, config=StormConfig(), *, corridor=None):
         for i in ids:
             cells = labels == i
             weights = area[cells]
-            current[i] = {"id": f"{time.isoformat()}/{i}", "valid_time": time.isoformat(),
+            current[i] = {"id": f"{lineage_id}/{time.isoformat()}/{i}", "valid_time": time.isoformat(),
+                          "lineage_id": lineage_id, "physical_grid_id": first_grid,
+                          "track_config": settings.copy(), "corridor_bounds": corridor,
                           "model": lineage[0], "product": lineage[1], "initialization": lineage[2],
                           "grid_resolution_km": float(ds.attrs["resolution_km"]) if "resolution_km" in ds.attrs else None,
                           "threshold_dbz": config.threshold_dbz, "area_km2": float(totals[i]),
@@ -145,6 +157,10 @@ def track_echoes(datasets, config=StormConfig(), *, corridor=None):
                 observable = np.min(previous["edge"][cells]) > motion
                 if child["near_boundary"] or not observable:
                     event = "boundary_entry_or_coverage_gain_candidate"
+                elif previous["sub_area_distance"] is not None and (
+                    np.min(previous["sub_area_distance"][cells]) <= motion
+                ):
+                    event = "sub_area_precursor_candidate"
                 elif (penultimate is not None
                       and previous["time"] - penultimate["time"] == time - previous["time"]
                       and np.all(previous["quiet"][cells])
@@ -174,12 +190,14 @@ def track_echoes(datasets, config=StormConfig(), *, corridor=None):
             tracks.append(child)
         penultimate = previous
         previous = {"time": time, "labels": labels, "objects": current, "edge": edge_distance,
+                    "sub_area_distance": sub_area_distance,
                     "quiet": valid & (reflectivity < config.threshold_dbz)}
     return tracks
 
 
 def _hourly_qpf(ds, time):
-    for field in ds.data_vars.values():
+    candidates = {}
+    for name, field in ds.data_vars.items():
         a = field.attrs
         if (a.get("parameter") != "qpf" or a.get("units") not in WATER_UNITS
                 or a.get("step_type", "accum") != "accum" or field.dims != ("y", "x")):
@@ -189,8 +207,8 @@ def _hourly_qpf(ds, time):
         except (KeyError, ValueError):
             continue
         if end == time and end - start == timedelta(hours=1):
-            return np.asarray(field.values)
-    return None
+            candidates[name] = field
+    return candidates
 
 
 def matched_quiet_environment(histories, environments, *, anchor, bounds, variables,
@@ -247,10 +265,14 @@ def matched_quiet_environment(histories, environments, *, anchor, bounds, variab
                 raise ValueError("Quiet history model, product, cycle or grid differs")
             if ds.reflectivity.attrs.get("units") != "dBZ":
                 raise ValueError("Expected reflectivity in dBZ")
-            qpf = _hourly_qpf(ds, time)
-            if qpf is None:
+            candidates = _hourly_qpf(ds, time)
+            if len(candidates) > 1:
+                return {"status": "ambiguous_hourly_qpf", "model": model, "valid_time": time.isoformat(),
+                        "fields": sorted(candidates), "common_area_km2": 0, "means": {}}
+            if not candidates:
                 return {"status": "missing_hourly_qpf", "model": model, "valid_time": time.isoformat(),
                         "common_area_km2": 0}
+            qpf = next(iter(candidates.values())).values
             echoes = ds.reflectivity.values
             valid = np.isfinite(echoes) & np.isfinite(qpf) & (qpf >= 0)
             active = valid & ((echoes >= echo_dbz) | (qpf >= rain_mm))
