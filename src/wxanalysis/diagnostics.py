@@ -65,6 +65,8 @@ class NativeDiagnostics:
         return quantity(field, unit)
 
     def winds(self, u_name="u", v_name="v", *, orientation="grid_relative"):
+        if self.ds[u_name].dims != self.ds[v_name].dims:
+            raise ValueError("Wind components must share dimensions")
         u, v = self.field(u_name, "m/s"), self.field(v_name, "m/s")
         native = self.ds[u_name].attrs.get("wind_orientation")
         if native not in {"grid_relative", "earth_relative"} or native != self.ds[v_name].attrs.get("wind_orientation"):
@@ -78,12 +80,14 @@ class NativeDiagnostics:
             gamma = -gamma
         return u * np.cos(gamma) - v * np.sin(gamma), u * np.sin(gamma) + v * np.cos(gamma)
 
-    def result(self, values, template, name, inputs, method, *, derivative=False):
+    def result(self, values, template, name, inputs, method, *, edge_width=0):
         field = self.ds[template]
         magnitude = np.array(values.magnitude, dtype=float, copy=True)
-        if derivative:
-            magnitude[..., [0, -1], :] = np.nan
-            magnitude[..., :, [0, -1]] = np.nan
+        if edge_width:
+            magnitude[..., :edge_width, :] = np.nan
+            magnitude[..., -edge_width:, :] = np.nan
+            magnitude[..., :, :edge_width] = np.nan
+            magnitude[..., :, -edge_width:] = np.nan
         return xr.DataArray(
             magnitude, coords=field.coords, dims=field.dims, name=name,
             attrs={"units": str(values.units), "method": method, "derived": 1, "grid_mapping": "crs",
@@ -111,10 +115,33 @@ class NativeDiagnostics:
     def theta_e(self):
         q, moisture_sources = self.humidity
         t = self.field("temperature", "K")
-        dew = mp.dewpoint(mp.vapor_pressure(self.pressure, mp.mixing_ratio_from_specific_humidity(q)))
+        e = mp.vapor_pressure(self.pressure, mp.mixing_ratio_from_specific_humidity(q))
+        e = units.Quantity(np.where(e.magnitude > 0, e.magnitude, np.nan), e.units)
+        dew = mp.dewpoint(e)
         return mp.equivalent_potential_temperature(self.pressure, t, dew), tuple(
             dict.fromkeys(("temperature", *moisture_sources))
         )
+
+    def thermodynamics(self):
+        """Return canonical isobaric thermodynamic fields with input provenance."""
+        temperature = self.field("temperature", "K")
+        q, moisture_sources = self.humidity
+        ratio = mp.mixing_ratio_from_specific_humidity(q)
+        vapor = mp.vapor_pressure(self.pressure, ratio)
+        vapor = units.Quantity(np.where(vapor.magnitude > 0, vapor.magnitude, np.nan), vapor.units)
+        theta_e, _ = self.theta_e
+        values = {
+            "potential_temperature": mp.potential_temperature(self.pressure, temperature),
+            "equivalent_potential_temperature": theta_e,
+            "virtual_temperature": mp.virtual_temperature(temperature, ratio),
+            "specific_humidity": q,
+            "mixing_ratio": ratio,
+            "dewpoint": mp.dewpoint(vapor).to("K"),
+        }
+        return xr.Dataset({name: self.result(value, "temperature", name,
+                                             ("temperature", "pressure", "surface_pressure", *moisture_sources),
+                                             "MetPy isobaric thermodynamics with below-ground masking")
+                           for name, value in values.items()})
 
     def calculate(self, name):
         geometry, _ = self.geometry
@@ -149,7 +176,8 @@ class NativeDiagnostics:
             value = -mp.divergence(q * u, q * v, **geometry)
         else:
             raise ValueError(f"Unsupported diagnostic {name}")
-        return self.result(value, "u", name, inputs, method, derivative=True)
+        margin = 2 if name == "vorticity_advection" else 1
+        return self.result(value, "u", name, inputs, method, edge_width=margin)
 
     def layer_moisture_transport(self, bottom_hpa, top_hpa):
         """Integrate q times earth-relative wind over a sampled pressure layer."""
@@ -173,3 +201,21 @@ class NativeDiagnostics:
                 f"Trapezoidal integral of q times {name} wind dp/g, {bottom_hpa}–{top_hpa} hPa",
             )
         return xr.Dataset(output)
+
+
+def precipitation_window_mean_rate(accumulation):
+    """Water-equivalent average mm/h over the field's explicit GRIB window."""
+    from datetime import datetime
+
+    if accumulation.attrs.get("parameter") != "qpf":
+        raise ValueError("Expected a QPF accumulation")
+    start = datetime.fromisoformat(accumulation.attrs["interval_start"])
+    end = datetime.fromisoformat(accumulation.attrs["interval_end"])
+    hours = (end - start).total_seconds() / 3600
+    if hours <= 0:
+        raise ValueError("Expected a positive accumulation interval")
+    water = quantity(accumulation, "kg/m^2").magnitude
+    value = accumulation.copy(data=np.where(water >= 0, water / hours, np.nan))
+    value.attrs.update(parameter="precipitation_window_mean_rate", units="mm/h", derived=1,
+                       source_parameters="qpf", method="Water-equivalent accumulated mass divided by hours")
+    return value.rename("precipitation_window_mean_rate")

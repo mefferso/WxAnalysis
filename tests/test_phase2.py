@@ -122,3 +122,47 @@ def test_parcel_and_inversion_sanity():
     assert fog["inversion_strength_k"] == 3 and fog["inversion_depth_sampled_m"] == 90
     with pytest.raises(ValueError, match="profile"):
         parcel_diagnostics(p[::-1], t, q)
+
+
+def test_moisture_flux_divergence_matches_constant_q():
+    ds, _ = lambert()
+    ds["specific_humidity"] = xr.full_like(ds.u, 0.01)
+    ds.specific_humidity.attrs = {"units": "kg/kg"}
+    engine = NativeDiagnostics(ds, ds.surface_pressure)
+    xr.testing.assert_allclose(engine.calculate("moisture_flux_convergence"),
+                               -0.01 * engine.calculate("divergence"))
+
+
+def test_discovery_prefers_extended_cycle_for_long_window(monkeypatch):
+    checked = []
+    monkeypatch.setattr("wxanalysis.source.index", lambda url: checked.append(url) or [True])
+    model = {"grid": "{cycle}/{lead}", "interval": 1, "short_horizon": 18,
+             "extended_cycles": [0, 6, 12, 18], "extended_horizon": 48}
+    found, _ = discover(model, datetime(2026, 12, 5, 5, tzinfo=UTC), 1, [0, 24, 48, 84],
+                        lambda lead: ["grid"])
+    assert [d.hour for d in found] == [0]
+    assert checked == ["00/48", "00/24", "00/0"]
+
+
+def test_linear_hodograph_bulk_shear():
+    from wxanalysis.profiles import storm_kinematics
+
+    z = np.arange(0, 7001, 500)
+    p = 100000 * np.exp(-z / 8000)
+    result = storm_kinematics(p, z, 5 + z * .003, z * .001)
+    assert result["bulk_shear_6000m_ms"] == pytest.approx(np.hypot(18, 6))
+    assert result["right_srh_1000m_m2s2"] > 0
+
+
+def test_precipitation_rate_keeps_window():
+    from wxanalysis.diagnostics import precipitation_window_mean_rate
+
+    accumulation = xr.DataArray([6., np.nan], dims="x", attrs={
+        "parameter": "qpf", "units": "kg m**-2", "interval_start": "2026-12-05T00:00:00+00:00",
+        "interval_end": "2026-12-05T03:00:00+00:00",
+    })
+    rate = precipitation_window_mean_rate(accumulation)
+    np.testing.assert_allclose(rate.values, [2., np.nan], equal_nan=True)
+    assert rate.attrs["interval_end"] == accumulation.attrs["interval_end"]
+    with pytest.raises(ValueError, match="positive"):
+        precipitation_window_mean_rate(accumulation.assign_attrs(interval_end=accumulation.attrs["interval_start"]))

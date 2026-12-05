@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wxanalysis"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.12"
 dependencies = [
   "eccodes==2.50.1", "metpy>=1.7,<2", "numpy>=2.2,<3", "pandas>=2.3,<4", "pyarrow>=20,<27",
