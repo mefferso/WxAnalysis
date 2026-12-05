@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "event": "December 6 Gulf Coast validation",
-  "created_at": "2026-12-05T04:16:58.949704+00:00",
+  "event": "Phase 2 general multi-cycle validation",
+  "created_at": "2026-12-05T04:43:42.875834+00:00",
   "status": "complete",
   "bounds_west_south_east_north": [
     -93,
@@ -9,144 +9,156 @@
     -87,
     33
   ],
-  "package": "smoke",
+  "package": "general",
   "models": {
     "hrrr": {
-      "requested_cycle_count": 1,
+      "requested_cycle_count": 2,
       "cycles": [
-        "2026-12-05T00:00:00+00:00"
+        "2026-12-05T03:00:00+00:00",
+        "2026-12-05T02:00:00+00:00"
       ],
       "errors": []
     },
     "rap": {
-      "requested_cycle_count": 1,
+      "requested_cycle_count": 2,
       "cycles": [
-        "2026-12-04T21:00:00+00:00"
+        "2026-12-05T03:00:00+00:00",
+        "2026-12-05T02:00:00+00:00"
       ],
       "errors": []
     },
     "rrfs": {
-      "requested_cycle_count": 1,
+      "requested_cycle_count": 2,
       "cycles": [
+        "2026-12-05T03:00:00+00:00",
         "2026-12-05T00:00:00+00:00"
       ],
       "errors": []
     }
   },
-  "requested_leads": [],
+  "requested_leads": [
+    0,
+    3,
+    6
+  ],
+  "requested_valid_times": [],
+  "processed_leads": {
+    "hrrr": [
+      0,
+      3,
+      6
+    ],
+    "rap": [
+      0,
+      3,
+      6
+    ],
+    "rrfs": [
+      0,
+      3,
+      6
+    ]
+  },
   "valid_time_range": [
-    "2026-12-06T06:00:00+00:00",
-    "2026-12-06T06:00:00+00:00"
+    "2026-12-05T00:00:00+00:00",
+    "2026-12-05T09:00:00+00:00"
   ],
   "unavailable_leads": [],
   "manifest": "published/latest/manifest.json",
   "artifact": {
-    "name": "wxanalysis-47477756443-1",
-    "id": 15914516551,
-    "run_id": 47477756443,
-    "url": "https://github.com/mefferso/WxAnalysis/actions/runs/47477756443/artifacts/15914516551",
-    "retention_days": 14,
-    "download": "gh run download 47477756443 -R mefferso/WxAnalysis -n wxanalysis-47477756443-1",
-    "uncompressed_size_bytes": 3756237
+    "name": "wxanalysis-47480044005-1",
+    "id": 15916115168,
+    "run_id": 47480044005,
+    "url": "https://github.com/mefferso/WxAnalysis/actions/runs/47480044005/artifacts/15916115168",
+    "retention_days": 30,
+    "expected_expiration": "2027-01-04T04:43:42.875834+00:00",
+    "download": "gh run download 47480044005 -R mefferso/WxAnalysis -n wxanalysis-47480044005-1",
+    "uncompressed_size_bytes": 62080131
   },
   "point_csvs": {
     "KAEX": {
       "path": "published/latest/KAEX.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KASD": {
       "path": "published/latest/KASD.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KBTR": {
       "path": "published/latest/KBTR.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KGPT": {
       "path": "published/latest/KGPT.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KHDC": {
       "path": "published/latest/KHDC.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KHUM": {
       "path": "published/latest/KHUM.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KJAN": {
       "path": "published/latest/KJAN.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KLFT": {
       "path": "published/latest/KLFT.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KLIX": {
       "path": "published/latest/KLIX.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KMCB": {
       "path": "published/latest/KMCB.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KMSY": {
       "path": "published/latest/KMSY.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KNBG": {
       "path": "published/latest/KNBG.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KNEW": {
       "path": "published/latest/KNEW.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     },
     "KPQL": {
       "path": "published/latest/KPQL.csv",
-      "rows": 33,
-      "available_rows": 69,
-      "truncated": true
+      "rows": 704,
+      "available_rows": 704,
+      "truncated": false
     }
-  },
-  "requested_valid_times": [
-    "2026-12-06T06:00:00+00:00"
-  ],
-  "processed_leads": {
-    "hrrr": [
-      30
-    ],
-    "rap": [
-      33
-    ],
-    "rrfs": [
-      30
-    ]
   }
 }
