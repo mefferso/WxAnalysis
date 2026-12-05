@@ -1,5 +1,8 @@
 name: Generate event dataset
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/generate-dataset.yml']
   workflow_dispatch:
     inputs:
       event:
@@ -8,7 +11,7 @@ on:
       package:
         description: Parameter package
         type: choice
-        options: [general, smoke]
+        options: [general, smoke, synoptic, convection, fog, soundings]
         default: general
       domain:
         description: regional, local, or west,south,east,north
@@ -48,15 +51,17 @@ permissions:
 
 jobs:
   build:
+    # One-time real-data check on the Phase 2 merge.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.before == '32fc8bc69c77ddd63e8db642398078f2d78c8c40' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: write
     env:
-      ARTIFACT_RETENTION: '14'
+      ARTIFACT_RETENTION: ${{ vars.WXANALYSIS_RETENTION_DAYS || '30' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: pip
@@ -76,6 +81,17 @@ jobs:
           WX_BUDGET: ${{ inputs.download_mib }}
         shell: bash
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            WX_EVENT='Phase 2 general multi-cycle validation'
+            WX_PACKAGE=general
+            WX_DOMAIN=local
+            WX_MODELS=hrrr,rap,rrfs
+            WX_CYCLES=2
+            WX_LEADS=0,3,6
+            WX_INIT=2026-12-05T03:00Z
+            WX_VERTICAL=pressure
+            WX_BUDGET=1500
+          fi
           args=(--event "$WX_EVENT" --package "$WX_PACKAGE" --domain "$WX_DOMAIN"
                 --models "$WX_MODELS" --cycles "$WX_CYCLES"
                 --vertical "$WX_VERTICAL" --download-mib "$WX_BUDGET")
@@ -114,7 +130,7 @@ jobs:
       - name: Upload event artifact
         id: artifact
         if: ${{ !cancelled() && steps.collect.outputs.status != '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: wxanalysis-${{ github.run_id }}-${{ github.run_attempt }}
           path: output/

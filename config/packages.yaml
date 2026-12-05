@@ -1,8 +1,24 @@
 general:
-  parameters: [temperature_2m, dewpoint_2m, u_10m, v_10m, terrain, land_mask, precipitable_water, reflectivity, qpf, temperature, relative_humidity, specific_humidity, height, u, v]
+  parameters: [temperature_2m, dewpoint_2m, u_10m, v_10m, terrain, land_mask, precipitable_water, reflectivity, qpf, temperature, relative_humidity, specific_humidity, height, u, v, surface_pressure, mean_sea_level_pressure, wind_gust, visibility, pbl_height, surface_cape, surface_cin]
   pressure_hpa: [500, 700, 850, 925]
   native_levels: [1, 5, 10, 15, 20]
 smoke:
   parameters: [temperature_2m, dewpoint_2m, terrain, land_mask, reflectivity, temperature, u, v]
   pressure_hpa: [850, 925]
   native_levels: [1, 5, 10]
+synoptic:
+  parameters: [surface_pressure, mean_sea_level_pressure, temperature, height, u, v, omega, vertical_velocity, absolute_vorticity_native, relative_humidity, cloud_liquid, cloud_ice]
+  pressure_hpa: [1000, 975, 950, 925, 900, 875, 850, 825, 800, 775, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150, 100]
+  native_levels: []
+convection:
+  parameters: [surface_pressure, mean_sea_level_pressure, temperature_2m, dewpoint_2m, u_10m, v_10m, surface_cape, surface_cin, precipitable_water, reflectivity, qpf, temperature, relative_humidity, specific_humidity, height, u, v, omega, vertical_velocity, absolute_vorticity_native]
+  pressure_hpa: [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250]
+  native_levels: []
+fog:
+  parameters: [surface_pressure, skin_temperature, temperature_2m, dewpoint_2m, u_10m, v_10m, visibility, pbl_height, ceiling_height, low_cloud_cover, middle_cloud_cover, high_cloud_cover, sensible_heat_flux, latent_heat_flux, downward_shortwave_flux, downward_longwave_flux, terrain, land_mask, temperature, relative_humidity, u, v]
+  pressure_hpa: [1000, 975, 950, 925, 900, 850]
+  native_levels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+soundings:
+  parameters: [surface_pressure, terrain, temperature_2m, dewpoint_2m, temperature, relative_humidity, specific_humidity, height, u, v]
+  pressure_hpa: [1000, 975, 950, 925, 900, 875, 850, 825, 800, 775, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150, 100]
+  native_levels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]

@@ -49,7 +49,14 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
     report = {**context, "requested": sorted(parameters), "available": [], "missing": [],
               "selected_bytes": 0, "status": "missing"}
     records = index(url)
-    selected = select(records, parameters, levels, cycle, lead)
+    selections = {}
+    for name, (mnemonic, coordinate, codes) in parameters.items():
+        if coordinate == "pressure" and name in spec.get("pressure_availability", {}):
+            coordinate = name
+            supported = spec["pressure_availability"][name]
+            levels[name] = [f"{level} mb" for level in supported if f"{level} mb" in levels["pressure"]]
+        selections[name] = (mnemonic, coordinate, codes)
+    selected = select(records, selections, levels, cycle, lead)
     if not selected:
         report["missing"] = sorted(parameters)
         report["error"] = "No requested indexed fields" if records else "Index absent or inaccessible"
@@ -99,6 +106,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                     if not np.isfinite(values).any():
                         raise ValueError("No finite values in domain")
                     units = get(handle, "units", "unknown")
+                    if name == "pbl_height" and units == "unknown" and model == "rap":
+                        units = "m"  # NCEP local HPBL code 0.3.196.
                     if name == "reflectivity" and units == "unknown":
                         units = "dBZ"  # Explicitly validated GRIB parameter codes.
                     if units == "unknown":
@@ -112,6 +121,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                         )
                     metadata = {
                         "parameter": name, "units": units, "vertical_type": kind,
+                        "grib_mnemonic": record.mnemonic, "grib_level": record.level,
                         "vertical_level": level, "interval_start_hour": start,
                         "interval_start": (cycle + timedelta(hours=start)).isoformat(),
                         "interval_end": valid.isoformat(), "wind_orientation": wind,
@@ -136,7 +146,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                 except (ValueError, ec.CodesInternalError) as exc:
                     errors.append(f"{name} / {record.level}: {exc}")
             path.unlink()
-    for name, (_, level_type, _) in parameters.items():
+    for name, (_, level_type, _) in selections.items():
         expected = levels[level_type] if level_type in levels else [level_type]
         for pattern in expected:
             if not any(re.fullmatch(pattern, actual) for actual in collected.get(name, [])):
@@ -163,17 +173,19 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                            reverse=True)
         if pressures:
             ds = ds.assign_coords(pressure=pressures)
-            ds.pressure.attrs.update(units="hPa", positive="down", standard_name="air_pressure")
         for name, entries in grid_fields.items():
             variable_attrs = dict(entries[0][2], grid_mapping="crs")
             if variable_attrs["vertical_type"] == "isobaricInhPa":
                 entries.sort(key=lambda item: item[0], reverse=True)
                 variable_attrs.pop("vertical_level")
+                variable_attrs.pop("grib_level")
                 arr = xr.DataArray(np.stack([entry[1] for entry in entries]), dims=("pressure", "y", "x"),
                                    coords={"pressure": [entry[0] for entry in entries]}, attrs=variable_attrs)
                 ds[name] = arr
             else:
                 ds[name] = (("y", "x"), entries[0][1], variable_attrs)
+        if pressures:
+            ds.pressure.attrs.update(units="hPa", positive="down", standard_name="air_pressure")
         stamp = cycle.strftime("%Y%m%dT%HZ")
         suffix = "" if product == "grid" else f"-{product}"
         path = root / "grids" / f"{model}-{stamp}-f{lead:03d}{suffix}.nc"
@@ -187,6 +199,32 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
     return report, table
 
 
+def routes(spec, package, registry, lead):
+    """Route native GRIB fields and identify known per-product exclusions."""
+    routed = {"grid": [], "surface": [], "native": []}
+    omitted = {}
+    for name in package["parameters"]:
+        if name in spec.get("pressure_availability", {}) and not set(package["pressure_hpa"]).intersection(
+            spec["pressure_availability"][name]
+        ):
+            omitted[name] = "no requested levels present in configured model product"
+        elif name in spec.get("unavailable_parameters", []):
+            omitted[name] = "field absent from configured model product"
+        elif lead == 0 and name == "qpf":
+            omitted[name] = "no analysis-hour accumulation"
+        elif name == "land_mask" and spec.get("land_mask_in_native"):
+            routed["native"].append(name)
+        elif "surface" in spec and registry[name][1] != "pressure":
+            routed["surface"].append(name)
+        else:
+            routed["grid"].append(name)
+    if package["native_levels"]:
+        routed["native"].extend(
+            package.get("native_parameters", [name for name in registry if name.startswith("native_")])
+        )
+    return {product: names for product, names in routed.items() if names}, omitted
+
+
 def run(root, plan, bounds, stations, package, registry, budget, inventory_only, event):
     root.mkdir(parents=True, exist_ok=False)
     (root / "grids").mkdir()
@@ -195,32 +233,18 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
     output_bytes = 0
     interrupted = False
     for model, spec, cycle, lead in plan:
-        for product in ("grid", "surface", "native"):
-            if product == "surface" and product not in spec:
-                continue
-            names = list(package["parameters"])
-            unsupported = set(spec.get("unavailable_parameters", []))
-            if lead == 0:
-                unsupported.add("qpf")
-            if product == "grid":
-                for name in sorted(unsupported.intersection(names)):
-                    limitations.append({
-                        "model": model, "initialization": cycle.isoformat(), "lead_hour": lead,
-                        "parameter": name, "reason": ("no analysis-hour accumulation" if name == "qpf"
-                                                        else "field absent from configured model product"),
-                    })
-            names = [name for name in names if name not in unsupported]
-            native_land = spec.get("land_mask_in_native") and "land_mask" in names
-            if native_land:
-                names.remove("land_mask")
-            if product == "native":
-                names = [name for name in registry if name.startswith("native_") and package["native_levels"]]
-                if native_land:
-                    names.append("land_mask")
-            elif "surface" in spec:
-                names = [name for name in names if (registry[name][1] == "pressure") == (product == "grid")]
-            if not names:
-                continue
+        routed, omitted = routes(spec, package, registry, lead)
+        for name, reason in omitted.items():
+            limitations.append({"model": model, "initialization": cycle.isoformat(), "lead_hour": lead,
+                                "parameter": name, "reason": reason})
+        for product, names in routed.items():
+            for name in names:
+                if name in spec.get("pressure_availability", {}):
+                    excluded = sorted(set(package["pressure_hpa"]) - set(spec["pressure_availability"][name]))
+                    if excluded:
+                        limitations.append({"model": model, "initialization": cycle.isoformat(), "lead_hour": lead,
+                                            "parameter": name, "levels_hpa": excluded,
+                                            "reason": "levels absent from configured model product"})
             context = {"model": model, "product": product, "initialization": cycle.isoformat(),
                        "lead_hour": lead, "valid_time": (cycle + timedelta(hours=lead)).isoformat()}
             if product == "native" and product not in spec:
@@ -268,7 +292,7 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
     has_grids = any(entry.get("grid_file") for entry in core)
     if inventory_only:
         status = "inventory"
-    elif not has_grids or not rows:
+    elif not has_grids and not rows:
         status = "failed"
     elif interrupted or any(entry["status"] != "complete" and not entry.get("expected_limitation")
                             for entry in reports):

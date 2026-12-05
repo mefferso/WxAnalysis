@@ -1,0 +1,74 @@
+"""Read a selected gridded field or point series from an extracted artifact."""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import pyarrow.parquet as pq
+import xarray as xr
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--model")
+    parser.add_argument("--valid")
+    parser.add_argument("--initialization")
+    parser.add_argument("--parameter")
+    parser.add_argument("--station")
+    parser.add_argument("--pressure", type=int)
+    parser.add_argument("--bounds", nargs=4, type=float, metavar=("W", "S", "E", "N"))
+    args = parser.parse_args()
+    manifest = json.loads((args.root / "manifest.json").read_text())
+    if args.station:
+        filters = [("station", "=", args.station)]
+        for field, value in (("model", args.model), ("valid_time", args.valid),
+                             ("initialization", args.initialization), ("parameter", args.parameter)):
+            if value is not None:
+                filters.append((field, "=", value))
+        if args.pressure is not None:
+            filters.extend([("vertical_type", "=", "isobaricInhPa"), ("vertical_level", "=", args.pressure)])
+        path = args.root / "points.parquet"
+        print(pq.read_table(path, filters=filters).to_pandas().to_json(orient="records") if path.exists() else "[]")
+        return
+    matches = [p for p in manifest["products"] if
+               (not args.model or p["model"] == args.model) and
+               (not args.valid or p["valid_time"] == args.valid) and
+               (not args.initialization or p["initialization"] == args.initialization)]
+    if args.parameter is None:
+        print(json.dumps(matches))
+        return
+    result = []
+    for product in matches:
+        if not product.get("grid_file"):
+            continue
+        with xr.open_dataset(args.root / product["grid_file"]) as ds:
+            candidates = [name for name in ds.data_vars if
+                          name == args.parameter or ds[name].attrs.get("parameter") == args.parameter]
+            for name in candidates:
+                field = ds[name]
+                if args.bounds:
+                    w, s, e, n = args.bounds
+                    box = (ds.latitude >= s) & (ds.latitude <= n) & (ds.longitude >= w) & (ds.longitude <= e)
+                    yi, xi = np.where(box.values)
+                    if not len(yi):
+                        continue
+                    selection = dict(y=slice(yi.min(), yi.max() + 1), x=slice(xi.min(), xi.max() + 1))
+                    field = field.isel(**selection).where(box.isel(**selection))
+                if args.pressure is not None:
+                    if "pressure" not in field.dims or args.pressure not in field.pressure:
+                        continue
+                    field = field.sel(pressure=args.pressure)
+                data = field.values
+                finite = data[np.isfinite(data)]
+                result.append({**{k: product[k] for k in ("model", "initialization", "valid_time", "grid_file")},
+                               "variable": name, "metadata": field.attrs, "grid_cells": int(finite.size),
+                               "minimum": float(finite.min()) if finite.size else None,
+                               "maximum": float(finite.max()) if finite.size else None,
+                               "mean": float(finite.mean()) if finite.size else None})
+    print(json.dumps(result, default=str))
+
+
+if __name__ == "__main__":
+    main()
