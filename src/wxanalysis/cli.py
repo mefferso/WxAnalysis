@@ -1,7 +1,7 @@
 """Command-line entry point for local and GitHub Actions runs."""
 
 import argparse
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import yaml
@@ -107,7 +107,7 @@ def main():
     except (ValueError, KeyError, OSError, yaml.YAMLError) as exc:
         parser.error(str(exc))
 
-    plan, unavailable, discovery = [], [], {}
+    plan, unavailable, discovery, required = [], [], {}, []
     for model in names:
         spec = models[model]
         if model in exact:
@@ -127,6 +127,8 @@ def main():
         for cycle in found:
             cycle_leads = sorted({int((valid - cycle).total_seconds() / 3600) for valid in valids}) if valids else leads
             for lead in cycle_leads:
+                if valids:
+                    required.append((model, cycle.isoformat(), (cycle + timedelta(hours=lead)).isoformat()))
                 if lead < 0 or lead > horizon(spec, cycle) or cycle.hour % spec["interval"]:
                     unavailable.append({"model": model, "initialization": cycle.isoformat(), "lead_hour": lead,
                                         "reason": "outside configured model cycle or horizon"})
@@ -136,6 +138,31 @@ def main():
                    args.inventory_only, args.event)
     manifest.update(discovery=discovery, unavailable_leads=unavailable, requested_leads=[] if valids else leads,
                     package_name=args.package, requested_valid_times=[item.isoformat() for item in valids])
+    if valids:
+        by_time = {}
+        for report in manifest["products"]:
+            identity = (report["model"], report["initialization"], report["valid_time"])
+            by_time.setdefault(identity, []).append(report)
+        omitted = {(item["model"], item["initialization"], item["lead_hour"]) for item in unavailable}
+        exact_coverage = []
+        for model, cycle, valid in required:
+            reports = by_time.get((model, cycle, valid), [])
+            lead = int((parse_utc(valid) - parse_utc(cycle)).total_seconds() / 3600)
+            successful = [r for r in reports if r["status"] == "complete" and r.get("available")]
+            if (model, cycle, lead) in omitted:
+                status = "outside_model_horizon"
+            elif args.inventory_only:
+                status = "inventory" if any(r.get("inventory_fields") for r in reports) else "missing"
+            elif successful and all(r["status"] == "complete" or r.get("expected_limitation") for r in reports):
+                status = "complete"
+            else:
+                status = "incomplete"
+            exact_coverage.append({"model": model, "initialization": cycle, "valid_time": valid,
+                                   "lead_hour": lead, "status": status,
+                                   "products": {r["product"]: r["status"] for r in reports}})
+        manifest["exact_coverage"] = exact_coverage
+        if manifest["status"] == "complete" and any(r["status"] != "complete" for r in exact_coverage):
+            manifest["status"] = "partial"
     coverage = {(model, cycle.isoformat()) for model, _, cycle, _ in plan}
     if manifest["status"] == "complete" and any(
         len(entry["cycles"]) < entry["requested_cycle_count"]

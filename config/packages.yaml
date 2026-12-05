@@ -11,7 +11,7 @@ synoptic:
   pressure_hpa: [1000, 975, 950, 925, 900, 875, 850, 825, 800, 775, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150, 100]
   native_levels: []
 convection:
-  parameters: [surface_pressure, mean_sea_level_pressure, temperature_2m, dewpoint_2m, u_10m, v_10m, surface_cape, surface_cin, precipitable_water, reflectivity, qpf, temperature, relative_humidity, specific_humidity, height, u, v, omega, vertical_velocity, absolute_vorticity_native]
+  parameters: [surface_pressure, mean_sea_level_pressure, temperature_2m, dewpoint_2m, u_10m, v_10m, surface_cape, surface_cin, precipitable_water, reflectivity, qpf, convective_qpf, temperature, relative_humidity, specific_humidity, height, u, v, omega, vertical_velocity, absolute_vorticity_native]
   pressure_hpa: [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250]
   native_levels: []
 fog:

@@ -72,12 +72,14 @@ def lambert():
                 "pressure": ("pressure", [925], {"units": "hPa"}),
                 "time": np.datetime64("2026-12-05"), "forecast_reference_time": np.datetime64("2026-12-04")},
     )
+    ds.attrs.update(model="hrrr", initialization="2026-12-04T00:00:00+00:00",
+                    valid_time="2026-12-05T00:00:00+00:00")
     return ds, scale
 
 
 def test_lambert_divergence_and_scalar_advection():
     ds, scale = lambert()
-    engine = NativeDiagnostics(ds, ds.surface_pressure)
+    engine = NativeDiagnostics(ds, ds)
     divergence = engine.calculate("divergence")
     assert np.isnan(divergence.values[:, 0]).all()
     np.testing.assert_allclose(divergence.values[0, 1:-1, 1:-1], scale[1:-1, 1:-1] ** 2 * 1e-4, rtol=1e-4)
@@ -92,7 +94,7 @@ def test_rotation_recovers_projected_east_and_masks_below_ground():
     ds, _ = lambert()
     ds.u.values[:] = 1
     ds.surface_pressure.values[4, 4] = 90000
-    engine = NativeDiagnostics(ds, ds.surface_pressure)
+    engine = NativeDiagnostics(ds, ds)
     u, v = engine.winds(orientation="earth_relative")
     assert np.isnan(u.magnitude[0, 4, 4])
     np.testing.assert_allclose(np.hypot(u.magnitude, v.magnitude)[0, :4], 1)
@@ -128,7 +130,7 @@ def test_moisture_flux_divergence_matches_constant_q():
     ds, _ = lambert()
     ds["specific_humidity"] = xr.full_like(ds.u, 0.01)
     ds.specific_humidity.attrs = {"units": "kg/kg"}
-    engine = NativeDiagnostics(ds, ds.surface_pressure)
+    engine = NativeDiagnostics(ds, ds)
     xr.testing.assert_allclose(engine.calculate("moisture_flux_convergence"),
                                -0.01 * engine.calculate("divergence"))
 
