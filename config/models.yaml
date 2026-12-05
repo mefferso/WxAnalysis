@@ -28,3 +28,13 @@ rrfs:
   resolution_km: 3
   grid: https://noaa-rrfs-ops-pds.s3.amazonaws.com/rrfs.{date}/{cycle}/rrfs.t{cycle}z.prslev.3km.f{lead:03d}.conus.grib2
   surface: https://noaa-rrfs-ops-pds.s3.amazonaws.com/rrfs.{date}/{cycle}/rrfs.t{cycle}z.2dfld.3km.f{lead:03d}.conus.grib2
+refs:
+  interval: 6
+  minimum_lead: 1
+  short_horizon: 60
+  extended_cycles: []
+  extended_horizon: 60
+  resolution_km: 3
+  ensemble_mean: https://noaa-rrfs-ops-pds.s3.amazonaws.com/refs.{date}/{cycle}/ensprod/refs.t{cycle}z.avrg.f{lead:02d}.conus.grib2
+  ensemble_spread: https://noaa-rrfs-ops-pds.s3.amazonaws.com/refs.{date}/{cycle}/ensprod/refs.t{cycle}z.sprd.f{lead:02d}.conus.grib2
+  ensemble_probability: https://noaa-rrfs-ops-pds.s3.amazonaws.com/refs.{date}/{cycle}/ensprod/refs.t{cycle}z.prob.f{lead:02d}.conus.grib2

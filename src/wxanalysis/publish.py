@@ -9,6 +9,7 @@ import re
 
 import pandas as pd
 
+from .catalog import summarize
 from .pipeline import dump
 
 
@@ -26,7 +27,9 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
                "sample_lat", "sample_lon", "sample_distance_m", "sample_land_mask",
                "model_terrain_m", "value", "qc"]
     columns += [key for key in ("station", "product", "source", "interval_start", "interval_end",
-                                 "grib_mnemonic", "step_type", "precipitation_component") if key in points]
+                                 "grib_mnemonic", "step_type", "precipitation_component",
+                                 "ensemble_statistic", "ensemble_member_count", "threshold",
+                                 "threshold_operator", "threshold_units") if key in points]
     folder = destination / "latest"
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.csv"):
@@ -65,6 +68,9 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
     }
     manifest["point_csvs"] = files
     manifest["point_csv_limit"] = "Temporally sampled and capped at 1,400 rows per station"
+    catalog = destination / "catalog"
+    catalog.mkdir(exist_ok=True)
+    dump(catalog / f"{int(run_id)}-{int(run_attempt)}.json", summarize(manifest))
     dump(folder / "manifest.json", manifest)
     products = manifest["products"]
     dump(destination / "latest.json", {

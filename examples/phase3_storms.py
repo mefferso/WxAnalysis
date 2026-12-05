@@ -6,6 +6,7 @@ from contextlib import ExitStack
 from datetime import datetime
 import json
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 import xarray as xr
@@ -25,7 +26,10 @@ def main():
     parser.add_argument("--thresholds", type=float, nargs="+", default=(25, 35, 40))
     parser.add_argument("--minimum-area-km2", type=float, default=100)
     parser.add_argument("--maximum-speed-ms", type=float, default=30)
+    parser.add_argument("--timings", type=Path, help="Optional JSON analysis wall times")
     args = parser.parse_args()
+    started = perf_counter()
+    timings = {"tracks": []}
     records, summary = [], []
     anchor = datetime.fromisoformat("2026-12-06T04:00:00Z")
     with ExitStack() as stack:
@@ -39,7 +43,10 @@ def main():
             for threshold in args.thresholds:
                 config = StormConfig(threshold_dbz=threshold, minimum_area_km2=args.minimum_area_km2,
                                      maximum_speed_ms=args.maximum_speed_ms)
+                track_started = perf_counter()
                 tracked = track_echoes(frames, config, corridor=CORRIDOR)
+                timings["tracks"].append({"model": model, "threshold_dbz": threshold,
+                                          "seconds": round(perf_counter() - track_started, 6)})
                 records.extend(tracked)
                 region = [r for r in tracked if r["corridor_area_km2"] > 0]
                 summary.append({
@@ -61,13 +68,18 @@ def main():
             u, v = NativeDiagnostics(env).winds("u_10m", "v_10m", orientation="earth_relative")
             env["wind_speed_10m"] = (("y", "x"), np.hypot(u.magnitude, v.magnitude), {"units": "m/s"})
             environments[model] = env
+        match_started = perf_counter()
         quiet = matched_quiet_environment(
             histories, environments, anchor=anchor, bounds=CORRIDOR,
             variables=("temperature_2m", "dewpoint_2m", "wind_speed_10m"),
         )
+        timings["matched_environment_seconds"] = round(perf_counter() - match_started, 6)
     args.output.write_text(json.dumps({"tracking": summary, "matched_environment": quiet}, indent=2, allow_nan=False) + "\n")
     if args.tracks:
         args.tracks.write_text(json.dumps(records, indent=2, allow_nan=False) + "\n")
+    if args.timings:
+        timings["total_seconds"] = round(perf_counter() - started, 6)
+        args.timings.write_text(json.dumps(timings, indent=2) + "\n")
 
 
 if __name__ == "__main__":

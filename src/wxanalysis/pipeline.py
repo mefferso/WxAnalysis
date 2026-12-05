@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
 import json
 import re
 
@@ -16,8 +17,9 @@ from . import __version__
 from .analysis import compare_points
 from .precipitation import ACCUMULATIONS, WATER_UNITS
 from .provenance import physical_grid_id
+from .refs import FIELDS as ENSEMBLE_FIELDS, ensemble_metadata
 from .grib import Grid, fields, get, identity
-from .source import download, index, object_size, product_url, ranges, select
+from .source import download, index, inventory_digest, object_size, product_url, ranges, select
 
 MAX_OUTPUT = 3 * 1024**3
 
@@ -39,8 +41,27 @@ def grid_signature(handle):
     return fingerprint
 
 
+def product_selections(spec, parameters, levels):
+    """Use the same field and vertical-level rules for discovery and decode."""
+    levels = dict(levels)
+    selections = {}
+    for name, (mnemonic, coordinate, codes) in parameters.items():
+        if coordinate == "pressure" and name in spec.get("pressure_availability", {}):
+            coordinate = name
+            supported = spec["pressure_availability"][name]
+            levels[name] = [f"{level} mb" for level in supported if f"{level} mb" in levels["pressure"]]
+        selections[name] = (mnemonic, coordinate, codes)
+    return selections, levels
+
+
+def package_levels(package):
+    return {"pressure": [f"{p} mb" for p in package["pressure_hpa"]],
+            "native": [f"{p} hybrid level" for p in package["native_levels"]]}
+
+
 def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                     parameters, levels, remaining, inventory_only):
+    started = perf_counter()
     url = product_url(spec, product, cycle, lead)
     valid = cycle + timedelta(hours=lead)
     context = {
@@ -51,15 +72,15 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
     report = {**context, "requested": sorted(parameters), "available": [], "missing": [],
               "selected_bytes": 0, "status": "missing"}
     records = index(url)
-    selections = {}
-    for name, (mnemonic, coordinate, codes) in parameters.items():
-        if coordinate == "pressure" and name in spec.get("pressure_availability", {}):
-            coordinate = name
-            supported = spec["pressure_availability"][name]
-            levels[name] = [f"{level} mb" for level in supported if f"{level} mb" in levels["pressure"]]
-        selections[name] = (mnemonic, coordinate, codes)
+    if records:
+        report["inventory_sha256"] = inventory_digest(records)
+    timing = {"inventory": perf_counter() - started}
+    report["timing_seconds"] = timing
+    started = perf_counter()
+    selections, levels = product_selections(spec, parameters, levels)
     selected = select(records, selections, levels, cycle, lead)
     if not selected:
+        timing["range_plan"] = perf_counter() - started
         report["missing"] = sorted(parameters)
         report["error"] = "No requested indexed fields" if records else "Index absent or inaccessible"
         return report, []
@@ -67,6 +88,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                    or records[-1].offset in {item.offset for item in selected} else 0)
     report["selected_bytes"] = sum(stop - start for start, stop, _ in tasks)
     report["inventory_fields"] = len(selected)
+    timing["range_plan"] = perf_counter() - started
     if inventory_only:
         report["available"] = sorted(set(selected.values()))
         report["missing"] = sorted(set(parameters) - set(selected.values()))
@@ -85,8 +107,12 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
     grid_fields = {}
     station_points = []
     collected = {}
+    timing.update(range_wait=0.0, decode_and_sample=0.0, netcdf=0.0)
     with TemporaryDirectory(prefix="ranges-", dir=root) as folder:
+        started = perf_counter()
         for (_, _, messages), path in download(tasks, url, folder):
+            timing["range_wait"] += perf_counter() - started
+            started = perf_counter()
             for record, handle in fields(path, messages):
                 if record not in selected:
                     continue
@@ -108,6 +134,9 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                     if not np.isfinite(values).any():
                         raise ValueError("No finite values in domain")
                     units = get(handle, "units", "unknown")
+                    ensemble = {}
+                    if name in ENSEMBLE_FIELDS:
+                        units, ensemble = ensemble_metadata(handle, name, values)
                     if name == "pbl_height" and units == "unknown" and model == "rap":
                         units = "m"  # NCEP local HPBL code 0.3.196.
                     if name == "reflectivity" and units == "unknown":
@@ -124,7 +153,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                             get(handle, "uvRelativeToGrid"), "unknown"
                         )
                     metadata = {
-                        "parameter": name, "units": units, "vertical_type": kind,
+                        "parameter": name, "units": units, "vertical_type": kind, **ensemble,
                         "grib_mnemonic": record.mnemonic, "grib_level": record.level,
                         "step_type": get(handle, "stepType"),
                         **({"precipitation_component": "parameterized_convection" if name == "convective_qpf"
@@ -153,6 +182,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                 except (ValueError, ec.CodesInternalError) as exc:
                     errors.append(f"{name} / {record.level}: {exc}")
             path.unlink()
+            timing["decode_and_sample"] += perf_counter() - started
+            started = perf_counter()
     for name, (_, level_type, _) in selections.items():
         expected = levels[level_type] if level_type in levels else [level_type]
         for pattern in expected:
@@ -165,6 +196,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
     for row in table:
         row.update(retrieved_at=report["retrieved_at"], processing_version=__version__)
     if grid_fields:
+        started = perf_counter()
         ds = grid.dataset()
         fingerprint = physical_grid_id(ds) if "grid_mapping_name" in ds.crs.attrs else None
         if fingerprint:
@@ -207,6 +239,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
         temporary.replace(path)
         report["grid_file"] = path.relative_to(root).as_posix()
         report["grid_bytes"] = path.stat().st_size
+        timing["netcdf"] = perf_counter() - started
     report["extrema"] = extrema
     return report, table
 
@@ -216,7 +249,13 @@ def routes(spec, package, registry, lead):
     routed = {"grid": [], "surface": [], "native": []}
     omitted = {}
     for name in package["parameters"]:
-        if name in spec.get("pressure_availability", {}) and not set(package["pressure_hpa"]).intersection(
+        if name in ENSEMBLE_FIELDS:
+            field = ENSEMBLE_FIELDS[name]
+            if field.accumulation_hours and lead % field.accumulation_hours:
+                omitted[name] = "source accumulation only ends at multiples of its window"
+            else:
+                routed.setdefault(field.product, []).append(name)
+        elif name in spec.get("pressure_availability", {}) and not set(package["pressure_hpa"]).intersection(
             spec["pressure_availability"][name]
         ):
             omitted[name] = "no requested levels present in configured model product"
@@ -238,6 +277,7 @@ def routes(spec, package, registry, lead):
 
 
 def run(root, plan, bounds, stations, package, registry, budget, inventory_only, event):
+    started = perf_counter()
     root.mkdir(parents=True, exist_ok=False)
     (root / "grids").mkdir()
     reports, rows, extrema, limitations = [], [], [], []
@@ -269,8 +309,8 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
                 reports.append({**context, "status": "unavailable", "expected_limitation": True, "missing": names,
                                 "error": "No native-level GRIB product configured for this model"})
                 continue
-            levels = {"pressure": [f"{p} mb" for p in package["pressure_hpa"]],
-                      "native": [f"{p} hybrid level" for p in package["native_levels"]]}
+            levels = package_levels(package)
+            product_started = perf_counter()
             try:
                 report, points = process_product(
                     root, model, product, spec, cycle, lead, bounds, stations,
@@ -284,6 +324,9 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
                 interrupted = True
             except (ValueError, requests.RequestException, OSError, ec.CodesInternalError) as exc:
                 report = {**context, "status": "failed", "missing": names, "error": str(exc)}
+            phases = report.setdefault("timing_seconds", {})
+            phases["total"] = perf_counter() - product_started
+            report["timing_seconds"] = {phase: round(seconds, 6) for phase, seconds in phases.items()}
             reports.append(report)
             print(f"{model} {cycle:%Y%m%d/%HZ} f{lead:03d} {product}: {report['status']}", flush=True)
             if interrupted or output_bytes > MAX_OUTPUT:
@@ -291,6 +334,7 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
                 break
         if interrupted:
             break
+    tables_started = perf_counter()
     if rows:
         table = pd.DataFrame(rows)
         point_keys = ["model", "initialization", "lead_hour", "station", "sample_lat", "sample_lon"]
@@ -324,5 +368,7 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
                            if inventory_only else budget - remaining[0]),
         "interrupted": interrupted, "point_rows": len(rows),
         "planned_samples": len(plan), "products": reports, "parameter_limitations": limitations,
+        "timing_seconds": {"ingestion_total": round(perf_counter() - started, 6),
+                           "point_and_extrema_tables": round(perf_counter() - tables_started, 6)},
     }
     return manifest
