@@ -9,6 +9,9 @@ import numpy as np
 import pyarrow.parquet as pq
 import xarray as xr
 
+from .precip_qc import ALL_ACCUMULATIONS, BLOCKED, usable_grid
+from .precipitation import point_integrity
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -20,6 +23,7 @@ def main():
     parser.add_argument("--station")
     parser.add_argument("--netcdf", type=Path, help="Write one selected gridded variable instead of JSON statistics")
     parser.add_argument("--pressure", type=int)
+    parser.add_argument("--raw-precip", action="store_true", help="Expose original accumulation values with their QC")
     parser.add_argument("--bounds", nargs=4, type=float, metavar=("W", "S", "E", "N"))
     args = parser.parse_args()
     for field in ("initialization", "valid"):
@@ -44,7 +48,14 @@ def main():
         if args.pressure is not None:
             filters.extend([("vertical_type", "=", "isobaricInhPa"), ("vertical_level", "=", args.pressure)])
         path = args.root / "points.parquet"
-        print(pq.read_table(path, filters=filters).to_pandas().to_json(orient="records") if path.exists() else "[]")
+        if not path.exists():
+            print("[]")
+            return
+        points = pq.read_table(path, filters=filters).to_pandas()
+        if not args.raw_precip and points.parameter.isin(ALL_ACCUMULATIONS).any():
+            points, _ = point_integrity(points)
+            points.loc[points.precipitation_qc.isin(BLOCKED), "value"] = np.nan
+        print(points.to_json(orient="records"))
         return
     matches = [p for p in manifest["products"] if
                (not args.model or p["model"] == args.model) and
@@ -63,6 +74,8 @@ def main():
                           name == args.parameter or ds[name].attrs.get("parameter") == args.parameter]
             for name in candidates:
                 field = ds[name]
+                if not args.raw_precip and field.attrs.get("parameter") in ALL_ACCUMULATIONS:
+                    field = field.where(usable_grid(field))
                 if args.bounds:
                     w, s, e, n = args.bounds
                     box = (ds.latitude >= s) & (ds.latitude <= n) & (ds.longitude >= w) & (ds.longitude <= e)
