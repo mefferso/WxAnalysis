@@ -51,7 +51,7 @@ permissions:
 
 jobs:
   build:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.before == '47bec20e22ffb51fc561c124bdcf5d64ae6ff428' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.before == '5c9dd5b6c26189b0461f0bb73960f7af7adac792' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -94,7 +94,7 @@ jobs:
           else
             phase3=()
           fi
-          args=("${phase3[@]}" --event "$WX_EVENT" --package "$WX_PACKAGE" --domain "$WX_DOMAIN"
+          args=("${phase3[@]}" --event "$WX_EVENT" --package "$WX_PACKAGE" "--domain=$WX_DOMAIN"
                 --models "$WX_MODELS" --cycles "$WX_CYCLES"
                 --vertical "$WX_VERTICAL" --download-mib "$WX_BUDGET")
           if [[ "$WX_LEADS" == *T* ]]; then
