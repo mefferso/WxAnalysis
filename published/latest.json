@@ -1,4 +1,142 @@
 {
   "schema_version": 1,
-  "status": "no_dataset"
+  "event": "December 6 Gulf Coast validation",
+  "created_at": "2026-12-05T04:16:58.949704+00:00",
+  "status": "complete",
+  "bounds_west_south_east_north": [
+    -93,
+    28,
+    -87,
+    33
+  ],
+  "package": "smoke",
+  "models": {
+    "hrrr": {
+      "requested_cycle_count": 1,
+      "cycles": [
+        "2026-12-05T00:00:00+00:00"
+      ],
+      "errors": []
+    },
+    "rap": {
+      "requested_cycle_count": 1,
+      "cycles": [
+        "2026-12-04T21:00:00+00:00"
+      ],
+      "errors": []
+    },
+    "rrfs": {
+      "requested_cycle_count": 1,
+      "cycles": [
+        "2026-12-05T00:00:00+00:00"
+      ],
+      "errors": []
+    }
+  },
+  "requested_leads": [
+    0,
+    3,
+    6
+  ],
+  "valid_time_range": [
+    "2026-12-06T06:00:00+00:00",
+    "2026-12-06T06:00:00+00:00"
+  ],
+  "unavailable_leads": [],
+  "manifest": "published/latest/manifest.json",
+  "artifact": {
+    "name": "wxanalysis-47477756443-1",
+    "id": 15914516551,
+    "run_id": 47477756443,
+    "url": "https://github.com/mefferso/WxAnalysis/actions/runs/47477756443/artifacts/15914516551",
+    "retention_days": 14,
+    "download": "gh run download 47477756443 -R mefferso/WxAnalysis -n wxanalysis-47477756443-1",
+    "size_bytes": 3756237
+  },
+  "point_csvs": {
+    "KAEX": {
+      "path": "published/latest/KAEX.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KASD": {
+      "path": "published/latest/KASD.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KBTR": {
+      "path": "published/latest/KBTR.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KGPT": {
+      "path": "published/latest/KGPT.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KHDC": {
+      "path": "published/latest/KHDC.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KHUM": {
+      "path": "published/latest/KHUM.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KJAN": {
+      "path": "published/latest/KJAN.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KLFT": {
+      "path": "published/latest/KLFT.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KLIX": {
+      "path": "published/latest/KLIX.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KMCB": {
+      "path": "published/latest/KMCB.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KMSY": {
+      "path": "published/latest/KMSY.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KNBG": {
+      "path": "published/latest/KNBG.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KNEW": {
+      "path": "published/latest/KNEW.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    },
+    "KPQL": {
+      "path": "published/latest/KPQL.csv",
+      "rows": 33,
+      "available_rows": 69,
+      "truncated": true
+    }
+  }
 }
