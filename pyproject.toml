@@ -18,3 +18,5 @@ test = ["pytest>=8,<10"]
 [project.scripts]
 wxanalysis = "wxanalysis.cli:main"
 wxanalysis-query = "wxanalysis.query:main"
+wxanalysis-verify = "wxanalysis.metar:main"
+wxanalysis-catalog = "wxanalysis.catalog:main"

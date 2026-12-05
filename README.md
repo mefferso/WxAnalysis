@@ -43,3 +43,10 @@ Use a new output directory for each invocation. The [source and QC notes](docs/d
 Use `general` for a bounded overview, `synoptic` for 24 pressure levels, `convection` for pressure and surface fields around initiation, `fog` for near-surface and radiation fields, or `soundings` for the 50-level HRRR/RAP native profile subset. Override the requested gridded fields or pressure levels with `--parameters` and `--pressure-levels`. Check large requests with `--inventory-only` before downloading. The default artifact retention is now 30 days. Repositories can set the `WXANALYSIS_RETENTION_DAYS` Actions variable within their retention policy.
 
 A partial run keeps the available products in an artifact and reports nonzero status. A complete grid-only run can publish even when there are no station points. See the [diagnostic methods](docs/diagnostics.md) and [AI retrieval workflow](AGENTS.md).
+
+## Operational discovery and verification
+
+See [Phase 4 operational integration](docs/phase4-operational.md) for automatic
+cycle selection by common UTC valid time, NOAA/AWC METAR verification, searching
+previous datasets, the optional index cache, operational REFS products and
+real-data reproduction commands.

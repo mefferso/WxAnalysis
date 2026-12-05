@@ -3,10 +3,13 @@
 import argparse
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from time import perf_counter
 
 import yaml
 
+from .discovery import discover_valid
 from .pipeline import dump, routes, run
+from .refs import FIELDS as ENSEMBLE_FIELDS
 from .source import discover, horizon
 
 
@@ -37,8 +40,10 @@ def args_parser():
     parser.add_argument("--cycles", type=int, default=1)
     parser.add_argument("--init", default="", help="ISO UTC anchor for discovery")
     parser.add_argument("--exact", action="append", default=[], metavar="MODEL=ISO_TIME")
-    parser.add_argument("--leads", help="Comma-separated lead hours. Overrides horizon and interval.")
-    parser.add_argument("--valid", help="Comma-separated exact UTC valid times for explicitly supplied cycles")
+    window = parser.add_mutually_exclusive_group()
+    window.add_argument("--leads", help="Comma-separated lead hours. Overrides horizon and interval.")
+    window.add_argument("--valid", help="Comma-separated UTC valid times. Discover cycles unless --exact is supplied.")
+    parser.add_argument("--lookback-hours", type=int, default=30, help="Maximum valid-time discovery lookback from --init")
     parser.add_argument("--horizon", type=int, default=6)
     parser.add_argument("--interval", type=int, default=3)
     parser.add_argument("--vertical", choices=["pressure", "selected"], default="selected")
@@ -58,6 +63,8 @@ def main():
             raise ValueError(f"Unknown model(s): {set(names) - models.keys()}")
         if not 0 < args.cycles <= 6 or not 0 < args.interval <= 60 or not 0 <= args.horizon <= 84:
             raise ValueError("Expected 1–6 cycles, a 1–60 hour interval, and a 0–84 hour horizon")
+        if not 1 <= args.lookback_hours <= 168:
+            raise ValueError("Expected a discovery lookback between 1 and 168 hours")
         if not 0 < args.download_mib <= 4096:
             raise ValueError("Expected a download budget between 1 and 4096 MiB")
         domains = load(args.config, "domains")
@@ -77,6 +84,10 @@ def main():
             registry[name][1] == "native" for name in package["parameters"]
         ):
             raise ValueError("Unknown or non-gridded parameter")
+        ensemble_names = set(package["parameters"]) & ENSEMBLE_FIELDS.keys()
+        if ("refs" in names or ensemble_names) and (names != ["refs"] or not ensemble_names
+                                                     or ensemble_names != set(package["parameters"])):
+            raise ValueError("Request REFS separately with --models refs --package refs and REFS fields")
         if not all(1 <= level <= 1100 for level in package["pressure_hpa"]):
             raise ValueError("Pressure levels must be between 1 and 1100 hPa")
         stations = load(args.config, "stations")
@@ -94,9 +105,7 @@ def main():
                 raise ValueError(f"Exact initialization is for an unselected model: {model}")
             exact.setdefault(model, []).append(parse_utc(stamp))
         anchor = parse_utc(args.init) if args.init else datetime.now(UTC)
-        valids = [parse_utc(item) for item in args.valid.split(",")] if args.valid else []
-        if valids and set(exact) != set(names):
-            raise ValueError("--valid requires an exact initialization for every requested model")
+        valids = sorted({parse_utc(item) for item in args.valid.split(",")}) if args.valid else []
         leads = sorted(set(map(int, args.leads.split(",")))) if args.leads else list(
             range(0, args.horizon + 1, args.interval)
         )
@@ -108,11 +117,20 @@ def main():
         parser.error(str(exc))
 
     plan, unavailable, discovery, required = [], [], {}, []
+    discovery_started = perf_counter()
     for model in names:
         spec = models[model]
+        details = {}
         if model in exact:
             found, errors = sorted(set(exact[model]), reverse=True), []
             count = len(found)
+        elif valids:
+            found, details = discover_valid(
+                spec, anchor, args.cycles, valids, package, registry,
+                strict_fields=bool(args.parameters), strict_levels=bool(args.pressure_levels),
+                lookback_hours=args.lookback_hours,
+            )
+            count, errors = args.cycles, []
         else:
             def products(lead):
                 routed, _ = routes(spec, package, registry, lead)
@@ -122,26 +140,44 @@ def main():
             count = args.cycles
         discovery[model] = {
             "requested_cycle_count": count, "cycles": [point.isoformat() for point in found],
-            "errors": errors,
+            "errors": errors, **details,
         }
         for cycle in found:
             cycle_leads = sorted({int((valid - cycle).total_seconds() / 3600) for valid in valids}) if valids else leads
             for lead in cycle_leads:
                 if valids:
                     required.append((model, cycle.isoformat(), (cycle + timedelta(hours=lead)).isoformat()))
-                if lead < 0 or lead > horizon(spec, cycle) or cycle.hour % spec["interval"]:
+                if lead < spec.get("minimum_lead", 0) or lead > horizon(spec, cycle) or cycle.hour % spec["interval"]:
                     unavailable.append({"model": model, "initialization": cycle.isoformat(), "lead_hour": lead,
                                         "reason": "outside configured model cycle or horizon"})
                     continue
                 plan.append((model, spec, cycle, lead))
+    discovery_seconds = perf_counter() - discovery_started
     manifest = run(args.output, plan, bounds, stations, package, registry, args.download_mib * 1024**2,
                    args.inventory_only, args.event)
     manifest.update(discovery=discovery, unavailable_leads=unavailable, requested_leads=[] if valids else leads,
                     package_name=args.package, requested_valid_times=[item.isoformat() for item in valids])
+    manifest.setdefault("timing_seconds", {})["cycle_discovery"] = round(discovery_seconds, 6)
+    if any(entry.get("attempts") is not None for entry in discovery.values()):
+        dump(args.output / "discovery.json", {
+            "schema_version": 1, "package": package, "models": discovery,
+        })
     if valids:
+        expected_inventories = {
+            (model, trial["initialization"], check["valid_time"], product["product"]): product["inventory_sha256"]
+            for model, details in discovery.items()
+            for trial in details.get("attempts", ()) if trial["status"] == "selected"
+            for check in trial["checks"] for product in check["products"]
+        }
         by_time = {}
         for report in manifest["products"]:
             identity = (report["model"], report["initialization"], report["valid_time"])
+            expected_digest = expected_inventories.get((*identity, report["product"]))
+            if expected_digest and report.get("inventory_sha256") != expected_digest and report["status"] in {
+                "complete", "inventory"
+            }:
+                report["status"] = "changed_inventory"
+                report["error"] = "NOAA inventory changed between cycle discovery and ingestion; rerun discovery"
             by_time.setdefault(identity, []).append(report)
         omitted = {(item["model"], item["initialization"], item["lead_hour"]) for item in unavailable}
         exact_coverage = []
@@ -153,6 +189,8 @@ def main():
                 status = "outside_model_horizon"
             elif args.inventory_only:
                 status = "inventory" if any(r.get("inventory_fields") for r in reports) else "missing"
+                if any(r["status"] == "changed_inventory" for r in reports):
+                    status = "incomplete"
             elif successful and all(r["status"] == "complete" or r.get("expected_limitation") for r in reports):
                 status = "complete"
             else:
@@ -160,6 +198,11 @@ def main():
             exact_coverage.append({"model": model, "initialization": cycle, "valid_time": valid,
                                    "lead_hour": lead, "status": status,
                                    "products": {r["product"]: r["status"] for r in reports}})
+        for model, entry in discovery.items():
+            for _ in range(entry["requested_cycle_count"] - len(entry["cycles"])):
+                exact_coverage.extend({"model": model, "initialization": None, "valid_time": valid.isoformat(),
+                                       "lead_hour": None, "status": "no_complete_cycle", "products": {}}
+                                      for valid in valids)
         manifest["exact_coverage"] = exact_coverage
         if manifest["status"] == "complete" and any(r["status"] != "complete" for r in exact_coverage):
             manifest["status"] = "partial"

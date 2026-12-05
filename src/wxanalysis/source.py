@@ -1,11 +1,16 @@
 """NOAA index discovery, exact byte selection, and bounded I/O."""
 
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from datetime import timedelta
 from functools import lru_cache
+from hashlib import sha256
 from itertools import groupby
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from time import time
+import json
+import os
 import re
 
 import requests
@@ -13,6 +18,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from .precipitation import ACCUMULATIONS
+from .refs import FIELDS as ENSEMBLE_FIELDS
 
 
 @dataclass(frozen=True)
@@ -22,6 +28,7 @@ class Record:
     mnemonic: str
     level: str
     period: str
+    tags: tuple[str, ...] = ()
 
 
 def http():
@@ -31,22 +38,68 @@ def http():
     return session
 
 
-@lru_cache(maxsize=128)
+def _parse_index(url, body):
+    records = []
+    for line in body.splitlines():
+        fields = line.split(":")
+        if len(fields) < 6 or not re.fullmatch(r"d=\d{10}", fields[2]):
+            raise ValueError(f"Unrecognized index record for {url}: {line[:100]}")
+        records.append(Record(int(fields[1]), fields[2][2:], *fields[3:6], tuple(fields[6:])))
+    if records and (records[0].offset != 0 or records != sorted(records, key=lambda row: row.offset)):
+        raise ValueError(f"Invalid offsets for {url}")
+    return records
+
+
+CACHE_TTL = 600
+MAX_INDEX_BYTES = 2 * 1024**2
+
+
 def index(url):
+    """Positive inventories can be reused for ten minutes in an optional disk cache."""
+    return _index(url, os.environ.get("WXANALYSIS_CACHE_DIR"), int(time() // CACHE_TTL))
+
+
+@lru_cache(maxsize=128)
+def _index(url, cache_directory, _time_bucket):
+    cache_path = None
+    if cache_directory:
+        cache_path = Path(cache_directory) / "indexes" / (sha256(url.encode()).hexdigest() + ".idx")
+        try:
+            age = time() - cache_path.stat().st_mtime
+            if 0 <= age < CACHE_TTL and cache_path.stat().st_size <= MAX_INDEX_BYTES:
+                records = _parse_index(url, cache_path.read_text())
+                if records:
+                    return records
+        except (OSError, ValueError):
+            pass
     with http() as session:
         response = session.get(url + ".idx", timeout=(8, 25))
         if response.status_code in (403, 404):
             return []
         response.raise_for_status()
-    records = []
-    for line in response.text.splitlines():
-        fields = line.split(":")
-        if len(fields) < 6 or not re.fullmatch(r"d=\d{10}", fields[2]):
-            raise ValueError(f"Unrecognized index record for {url}: {line[:100]}")
-        records.append(Record(int(fields[1]), fields[2][2:], *fields[3:6]))
-    if records and (records[0].offset != 0 or records != sorted(records, key=lambda row: row.offset)):
-        raise ValueError(f"Invalid offsets for {url}")
+        if len(response.content) > MAX_INDEX_BYTES:
+            raise ValueError(f"Index exceeds the configured size limit for {url}")
+    body = response.text
+    records = _parse_index(url, body)
+    if records and cache_path:
+        temporary = None
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            with NamedTemporaryFile(mode="w", dir=cache_path.parent, delete=False) as stream:
+                temporary = Path(stream.name)
+                stream.write(body)
+            temporary.replace(cache_path)
+        except OSError:
+            pass
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
     return records
+
+
+def inventory_digest(records):
+    payload = json.dumps([astuple(record) for record in records], separators=(",", ":"))
+    return sha256(payload.encode()).hexdigest()
 
 
 def product_url(model, product, cycle, lead):
@@ -64,7 +117,7 @@ def discover(model, anchor, count, leads, products):
     candidate = anchor.replace(minute=0, second=0, microsecond=0)
     found, errors = [], []
     maximum = max(model["short_horizon"], model.get("extended_horizon", 0))
-    eligible = [lead for lead in leads if lead <= maximum]
+    eligible = [lead for lead in leads if model.get("minimum_lead", 0) <= lead <= maximum]
     while candidate >= anchor - timedelta(hours=30) and len(found) < count and eligible:
         if candidate.hour % model["interval"] == 0 and max(eligible) <= horizon(model, candidate):
             # Test the slowest lead first so an in-progress cycle can be skipped quickly.
@@ -91,11 +144,17 @@ def select(records, parameters, levels, cycle, lead):
             patterns = levels[level_type] if level_type in levels else [level_type]
             if not any(re.fullmatch(pattern, record.level) for pattern in patterns):
                 continue
-            if name in ACCUMULATIONS:
+            ensemble = ENSEMBLE_FIELDS.get(name)
+            if ensemble and (ensemble.index_tag not in record.tags or (
+                ensemble.threshold is not None and "Neighborhood Probability" in record.tags
+            )):
+                continue
+            if name in ACCUMULATIONS or (ensemble and ensemble.accumulation_hours):
                 interval = re.fullmatch(rf"(\d+)-{lead} hour acc fcst", record.period)
-                if not interval or int(interval[1]) >= lead:
+                if (not interval or int(interval[1]) >= lead
+                        or (ensemble and lead - int(interval[1]) != ensemble.accumulation_hours)):
                     continue
-            elif record.period not in {f"{lead} hour fcst", "anl" if lead == 0 else ""}:
+            elif record.period != (f"{lead} hour fcst") and not (lead == 0 and record.period == "anl"):
                 continue
             selected[record] = name
     return selected

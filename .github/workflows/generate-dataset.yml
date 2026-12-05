@@ -1,5 +1,7 @@
 name: Generate event dataset
 on:
+  pull_request:
+    paths: ['.github/workflows/generate-dataset.yml']
   workflow_dispatch:
     inputs:
       event:
@@ -8,7 +10,7 @@ on:
       package:
         description: Parameter package
         type: choice
-        options: [general, smoke, synoptic, convection, fog, soundings]
+        options: [general, smoke, synoptic, convection, fog, soundings, refs]
         default: general
       domain:
         description: regional, local, or west,south,east,north
@@ -21,7 +23,7 @@ on:
         type: number
         default: 1
       leads:
-        description: Comma-separated forecast leads or UTC valid timestamps with exact cycles
+        description: Comma-separated forecast leads or common UTC valid times
         default: '0,3,6'
       initialization:
         description: UTC discovery anchor or space-separated MODEL=ISO_TIMESTAMP exact cycles
@@ -34,13 +36,21 @@ on:
         description: Check field availability and estimate selected bytes
         type: boolean
         default: false
+      verify_metar:
+        description: Verify eligible forecasts with aviation observations
+        type: boolean
+        default: false
+      publish:
+        description: Update the latest dataset pointer and catalog on main
+        type: boolean
+        default: true
       download_mib:
         description: Maximum selected GRIB MiB
         type: number
         default: 2500
 
 concurrency:
-  group: wxanalysis-event
+  group: wxanalysis-event-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'publish' }}
   cancel-in-progress: false
 
 permissions:
@@ -48,10 +58,16 @@ permissions:
 
 jobs:
   build:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    strategy:
+      fail-fast: false
+      matrix:
+        case: ${{ fromJSON(github.event_name == 'pull_request' && '["deterministic", "ensemble"]' || '["requested"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    permissions:
-      contents: write
+    outputs:
+      status: ${{ steps.collect.outputs.status }}
+      artifact-id: ${{ steps.artifact.outputs.artifact-id }}
     env:
       ARTIFACT_RETENTION: ${{ vars.WXANALYSIS_RETENTION_DAYS || '30' }}
     steps:
@@ -64,6 +80,7 @@ jobs:
       - name: Collect and validate data
         id: collect
         env:
+          WX_CASE: ${{ matrix.case }}
           WX_EVENT: ${{ inputs.event }}
           WX_PACKAGE: ${{ inputs.package }}
           WX_DOMAIN: ${{ inputs.domain }}
@@ -76,6 +93,29 @@ jobs:
           WX_BUDGET: ${{ inputs.download_mib }}
         shell: bash
         run: |
+          extra=()
+          if [[ "$WX_CASE" != requested ]]; then
+            anchor=$(date -u +%s)
+            anchor=$((anchor / 3600 * 3600))
+            valid_a=$(date -u -d "@$((anchor - 5 * 3600))" +%FT%H:00Z)
+            valid_b=$(date -u -d "@$((anchor - 4 * 3600))" +%FT%H:00Z)
+            WX_LEADS="$valid_a,$valid_b"
+            WX_DOMAIN=-91.5,29.5,-89.5,31
+            WX_CYCLES=1
+            WX_VERTICAL=pressure
+            WX_BUDGET=100
+            if [[ "$WX_CASE" == deterministic ]]; then
+              WX_INIT=$(date -u -d "@$((anchor - 6 * 3600))" +%FT%H:00Z)
+              WX_MODELS=hrrr,rap,rrfs
+              WX_PACKAGE=general
+              extra=(--parameters temperature_2m,dewpoint_2m,u_10m,v_10m,visibility)
+            else
+              WX_INIT=$(date -u -d "@$((anchor - 8 * 3600))" +%FT%H:00Z)
+              WX_MODELS=refs
+              WX_PACKAGE=refs
+            fi
+            WX_EVENT="Operational workflow validation ($WX_CASE)"
+          fi
           args=(--event "$WX_EVENT" --package "$WX_PACKAGE" "--domain=$WX_DOMAIN"
                 --models "$WX_MODELS" --cycles "$WX_CYCLES"
                 --vertical "$WX_VERTICAL" --download-mib "$WX_BUDGET")
@@ -92,7 +132,7 @@ jobs:
           fi
           if [[ "$WX_INVENTORY" == true ]]; then args+=(--inventory-only); fi
           result=0
-          wxanalysis "${args[@]}" || result=$?
+          wxanalysis "${args[@]}" "${extra[@]}" || result=$?
           if [[ -f output/manifest.json ]]; then
             python - <<'PY'
           import json
@@ -108,23 +148,62 @@ jobs:
               stream.write(f"- {manifest['selected_bytes'] / 1024**2:.1f} MiB selected GRIB\n")
               stream.write(f"- {len(manifest['products'])} product reports\n")
               stream.write("- See manifest.json for timing, field-level QC, and availability.\n")
+              for phase, seconds in manifest.get("timing_seconds", {}).items():
+                  stream.write(f"- {phase}: {seconds:.2f} s\n")
           PY
           fi
           exit "$result"
+      - name: Verify available forecasts against NOAA/AWC METARs
+        if: ${{ !cancelled() && (inputs.verify_metar || matrix.case == 'deterministic') && hashFiles('output/points.parquet') != '' }}
+        env:
+          WX_CASE: ${{ matrix.case }}
+        run: |
+          wxanalysis-verify output
+          if [[ "$WX_CASE" == deterministic ]]; then
+            python -c 'import json; assert json.load(open("output/verification/scores.json"))["status"] == "verified_samples"'
+          fi
       - name: Upload event artifact
         id: artifact
         if: ${{ !cancelled() && steps.collect.outputs.status != '' }}
         uses: actions/upload-artifact@v6
         with:
-          name: wxanalysis-${{ github.run_id }}-${{ github.run_attempt }}
+          name: wxanalysis-${{ github.run_id }}-${{ github.run_attempt }}${{ matrix.case != 'requested' && format('-{0}', matrix.case) || '' }}
           path: output/
           if-no-files-found: error
           retention-days: ${{ env.ARTIFACT_RETENTION }}
           compression-level: 1
-      - name: Publish validated dataset pointer and point data
-        if: ${{ steps.collect.outputs.status == 'complete' && github.ref == 'refs/heads/main' }}
+      - name: Validate publication payload locally
+        if: ${{ github.event_name == 'pull_request' }}
         env:
           ARTIFACT_ID: ${{ steps.artifact.outputs.artifact-id }}
+        run: |
+          python -m wxanalysis.publish output validation/published "$ARTIFACT_ID" "$ARTIFACT_RETENTION"
+          wxanalysis-catalog validation/published --status complete --output validation/catalog.json
+          python -c 'import json; assert len(json.load(open("validation/catalog.json"))) == 1'
+
+  publish:
+    needs: build
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && needs.build.outputs.status == 'complete' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      ARTIFACT_RETENTION: ${{ vars.WXANALYSIS_RETENTION_DAYS || '30' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install .
+      - uses: actions/download-artifact@v6
+        with:
+          name: wxanalysis-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output/
+      - name: Publish validated dataset pointer, points and catalog
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
         run: |
           git fetch origin main
           git switch --detach origin/main
