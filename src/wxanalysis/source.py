@@ -12,6 +12,8 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from .precipitation import ACCUMULATIONS
+
 
 @dataclass(frozen=True)
 class Record:
@@ -89,8 +91,9 @@ def select(records, parameters, levels, cycle, lead):
             patterns = levels[level_type] if level_type in levels else [level_type]
             if not any(re.fullmatch(pattern, record.level) for pattern in patterns):
                 continue
-            if name == "qpf":
-                if not re.fullmatch(rf"\d+-{lead} hour acc fcst", record.period):
+            if name in ACCUMULATIONS:
+                interval = re.fullmatch(rf"(\d+)-{lead} hour acc fcst", record.period)
+                if not interval or int(interval[1]) >= lead:
                     continue
             elif record.period not in {f"{lead} hour fcst", "anl" if lead == 0 else ""}:
                 continue

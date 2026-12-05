@@ -1,5 +1,8 @@
 name: Generate event dataset
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/generate-dataset.yml']
   workflow_dispatch:
     inputs:
       event:
@@ -48,6 +51,7 @@ permissions:
 
 jobs:
   build:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.before == '47bec20e22ffb51fc561c124bdcf5d64ae6ff428' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -76,7 +80,21 @@ jobs:
           WX_BUDGET: ${{ inputs.download_mib }}
         shell: bash
         run: |
-          args=(--event "$WX_EVENT" --package "$WX_PACKAGE" --domain "$WX_DOMAIN"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            WX_EVENT='Phase 3 RAP accumulation verification'
+            WX_PACKAGE=convection
+            WX_DOMAIN='-92,29,-89.8,32'
+            WX_MODELS=rap
+            WX_CYCLES=1
+            WX_LEADS=2026-12-06T09:00Z,2026-12-06T12:00Z
+            WX_INIT=rap=2026-12-04T21:00Z
+            WX_VERTICAL=pressure
+            WX_BUDGET=500
+            phase3=(--parameters qpf,convective_qpf)
+          else
+            phase3=()
+          fi
+          args=("${phase3[@]}" --event "$WX_EVENT" --package "$WX_PACKAGE" --domain "$WX_DOMAIN"
                 --models "$WX_MODELS" --cycles "$WX_CYCLES"
                 --vertical "$WX_VERTICAL" --download-mib "$WX_BUDGET")
           if [[ "$WX_LEADS" == *T* ]]; then

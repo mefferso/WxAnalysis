@@ -14,7 +14,9 @@ from .pipeline import dump
 
 def publish(output, destination, artifact, run_id, run_attempt, repository, server, retention):
     manifest = json.loads((output / "manifest.json").read_text())
-    if manifest["status"] != "complete":
+    if manifest["status"] != "complete" or (manifest.get("requested_valid_times") and not (
+        manifest.get("exact_coverage") and all(r["status"] == "complete" for r in manifest["exact_coverage"])
+    )):
         raise ValueError("Publication requires a complete dataset")
     artifact_name = f"wxanalysis-{run_id}-{run_attempt}"
     point_path = output / "points.csv"
@@ -23,6 +25,8 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
                "vertical_type", "vertical_level", "interval_start_hour", "wind_orientation",
                "sample_lat", "sample_lon", "sample_distance_m", "sample_land_mask",
                "model_terrain_m", "value", "qc"]
+    columns += [key for key in ("station", "product", "source", "interval_start", "interval_end",
+                                 "grib_mnemonic", "step_type", "precipitation_component") if key in points]
     folder = destination / "latest"
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.csv"):
@@ -70,6 +74,7 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
         "package": manifest["package_name"], "models": manifest["discovery"],
         "requested_leads": manifest["requested_leads"],
         "requested_valid_times": manifest["requested_valid_times"],
+        "exact_coverage": manifest.get("exact_coverage", []),
         "processed_leads": {
             model: sorted({p["lead_hour"] for p in products if p["model"] == model and p.get("grid_file")})
             for model in manifest["discovery"]

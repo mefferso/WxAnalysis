@@ -3,8 +3,11 @@
 from pathlib import Path
 import json
 
+import numpy as np
 import pandas as pd
 import xarray as xr
+
+from .precipitation import ACCUMULATIONS, point_intervals
 
 
 def open_grid(root, model, initialization, lead, *, product="grid"):
@@ -45,11 +48,35 @@ def compare_points(table, parameter):
     return rows.pivot(index=keys + ["window_hours"], columns="guidance", values="value").reset_index()
 
 
-def first_threshold(table, parameter, threshold):
-    """First sampled exceedance per model, cycle, station, and vertical coordinate."""
-    rows = table[table.parameter.eq(parameter) & table.value.ge(threshold)]
+def first_threshold(table, parameter, threshold, *, duration_hours=None):
+    """First sampled exceedance. For accumulation, specify window hours and inspect status."""
+    rows = table[table.parameter.eq(parameter)]
     keys = ["model", "initialization", "station", "vertical_type", "vertical_level", "units"]
-    return rows.sort_values("valid_time").drop_duplicates(keys)
+    if parameter not in ACCUMULATIONS:
+        if duration_hours is not None:
+            raise ValueError("Window duration applies only to accumulations")
+        return rows[rows.value.ge(threshold)].sort_values("valid_time").drop_duplicates(keys)
+    if duration_hours is None or not np.isfinite(duration_hours) or duration_hours <= 0:
+        raise ValueError("An explicit positive accumulation duration_hours is required")
+    if not np.isfinite(threshold):
+        raise ValueError("Accumulation threshold must be finite")
+    if "product" in rows:
+        keys.append("product")
+    rows = point_intervals(rows)
+    series = rows[keys].drop_duplicates()
+    selected = rows[rows.window_hours.eq(duration_hours) & np.isfinite(rows.value) & rows.value.ge(0)]
+    if selected.duplicated(keys + ["interval_end"]).any():
+        raise ValueError("Duplicate samples for one accumulation window")
+    coverage = selected.groupby(keys, dropna=False).size().rename("covered_samples").reset_index()
+    first = selected[selected.value.ge(threshold)].sort_values("interval_end").drop_duplicates(keys)
+    result = series.merge(coverage, on=keys, how="left").merge(first, on=keys, how="left")
+    result["covered_samples"] = result.covered_samples.fillna(0).astype(int)
+    result["window_hours"] = duration_hours
+    result["threshold_status"] = np.select(
+        [result.value.notna(), result.covered_samples.gt(0)],
+        ["exceeded", "no_sampled_exceedance"], default="no_coverage",
+    )
+    return result
 
 
 def dewpoint_depression(table):
@@ -77,9 +104,10 @@ def difference(left, right, variable):
     if a.attrs.get("wind_orientation", "") in {"grid_relative", "unknown"}:
         if a.attrs.get("wind_orientation") == "unknown" or not left.crs.identical(right.crs):
             raise ValueError("Wind orientations must agree")
-    if a.attrs.get("interval_start") != b.attrs.get("interval_start"):
-        if a.attrs.get("parameter") == "qpf":
-            raise ValueError("Accumulation intervals differ")
+    if a.attrs.get("parameter") in ACCUMULATIONS or b.attrs.get("parameter") in ACCUMULATIONS:
+        if any(not a.attrs.get(key) or a.attrs[key] != b.attrs.get(key)
+               for key in ("parameter", "interval_start", "interval_end")):
+            raise ValueError("Accumulation products or intervals differ")
     return (a - b).assign_attrs(units=a.attrs["units"], derived=1)
 
 

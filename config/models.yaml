@@ -1,5 +1,5 @@
 hrrr:
-  unavailable_parameters: [vertical_velocity, cloud_ice]
+  unavailable_parameters: [vertical_velocity, cloud_ice, convective_qpf]
   interval: 1
   short_horizon: 18
   extended_cycles: [0, 6, 12, 18]
@@ -20,7 +20,7 @@ rap:
     absolute_vorticity_native: [500]
   native: https://noaa-rap-pds.s3.amazonaws.com/rap.{date}/rap.t{cycle}z.awp130bgrbf{lead:02d}.grib2
 rrfs:
-  unavailable_parameters: [omega]
+  unavailable_parameters: [omega, convective_qpf]
   interval: 1
   short_horizon: 18
   extended_cycles: [0, 6, 12, 18]

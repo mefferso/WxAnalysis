@@ -73,15 +73,16 @@ def test_compare_at_valid_time_without_mixing_accumulations():
               "vertical_type": "surface", "vertical_level": 0, "units": "kg m**-2",
               "wind_orientation": ""}
     table = pd.DataFrame([
-        dict(common, model="hrrr", initialization="00Z", lead_hour=6, interval_start_hour=5, value=4),
-        dict(common, model="rap", initialization="03Z", lead_hour=3, interval_start_hour=2, value=5),
-        dict(common, model="rrfs", initialization="00Z", lead_hour=6, interval_start_hour=0, value=9),
+        dict(common, model="hrrr", initialization="2026-12-05T00:00Z", lead_hour=6, interval_start_hour=5, value=4),
+        dict(common, model="rap", initialization="2026-12-05T03:00Z", lead_hour=3, interval_start_hour=2, value=5),
+        dict(common, model="rrfs", initialization="2026-12-05T00:00Z", lead_hour=6, interval_start_hour=0, value=9),
     ])
     result = compare_points(table, "qpf").set_index("window_hours")
-    assert result.loc[1, "hrrr/00Z"] == 4 and result.loc[1, "rap/03Z"] == 5
-    assert pd.isna(result.loc[1, "rrfs/00Z"]) and result.loc[6, "rrfs/00Z"] == 9
+    assert result.loc[1, "hrrr/2026-12-05T00:00Z"] == 4 and result.loc[1, "rap/2026-12-05T03:00Z"] == 5
+    assert pd.isna(result.loc[1, "rrfs/2026-12-05T00:00Z"]) and result.loc[6, "rrfs/2026-12-05T00:00Z"] == 9
     assert len(points_at(table, "KBTR")) == 3
-    assert len(first_threshold(table, "qpf", 5)) == 2
+    assert set(first_threshold(table, "qpf", 5, duration_hours=1).threshold_status) == {
+        "exceeded", "no_sampled_exceedance", "no_coverage"}
 
 
 def test_partial_publication_leaves_existing_latest_untouched(tmp_path):

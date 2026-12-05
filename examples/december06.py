@@ -30,7 +30,7 @@ def diagnose(grid, surface, previous=None):
     echoes = surface.reflectivity
     # Report coverage on each model's native grid, preserving resolution differences.
     quiet = box & (echoes < 20)
-    engine = NativeDiagnostics(grid, surface.surface_pressure)
+    engine = NativeDiagnostics(grid, surface)
     convergence = engine.calculate("convergence")
     moisture = engine.calculate("moisture_flux_convergence")
     theta_e = engine.calculate("theta_e_advection")

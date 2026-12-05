@@ -14,6 +14,8 @@ import xarray as xr
 
 from . import __version__
 from .analysis import compare_points
+from .precipitation import ACCUMULATIONS, WATER_UNITS
+from .provenance import physical_grid_id
 from .grib import Grid, fields, get, identity
 from .source import download, index, object_size, product_url, ranges, select
 
@@ -91,7 +93,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                 name = selected[record]
                 try:
                     kind, level, start = identity(handle, record, parameters[name][2], cycle, lead)
-                    true_name = f"qpf_{start:03d}_{lead:03d}" if name == "qpf" else name
+                    true_name = f"{name}_{start:03d}_{lead:03d}" if name in ACCUMULATIONS else name
                     key = (true_name, kind, level)
                     if key in seen_fields:
                         raise ValueError(f"Duplicate GRIB field and interval {key}")
@@ -110,6 +112,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                         units = "m"  # NCEP local HPBL code 0.3.196.
                     if name == "reflectivity" and units == "unknown":
                         units = "dBZ"  # Explicitly validated GRIB parameter codes.
+                    if name in ACCUMULATIONS and units not in WATER_UNITS:
+                        raise ValueError(f"Invalid accumulation units {units}")
                     if units == "unknown":
                         raise ValueError("Unknown units for configured parameter")
                     if name == "reflectivity" and units == "dB":
@@ -122,6 +126,9 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                     metadata = {
                         "parameter": name, "units": units, "vertical_type": kind,
                         "grib_mnemonic": record.mnemonic, "grib_level": record.level,
+                        "step_type": get(handle, "stepType"),
+                        **({"precipitation_component": "parameterized_convection" if name == "convective_qpf"
+                            else "total"} if name in ACCUMULATIONS else {}),
                         "vertical_level": level, "interval_start_hour": start,
                         "interval_start": (cycle + timedelta(hours=start)).isoformat(),
                         "interval_end": valid.isoformat(), "wind_orientation": wind,
@@ -159,6 +166,9 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
         row.update(retrieved_at=report["retrieved_at"], processing_version=__version__)
     if grid_fields:
         ds = grid.dataset()
+        fingerprint = physical_grid_id(ds) if "grid_mapping_name" in ds.crs.attrs else None
+        if fingerprint:
+            ds.attrs["physical_grid_id"] = fingerprint
         ds.attrs.update(context, processing_version=__version__, retrieved_at=report["retrieved_at"],
                         bbox_wsen=list(bounds), Conventions="CF-1.10")
         ds = ds.assign_coords(
@@ -174,7 +184,9 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
         if pressures:
             ds = ds.assign_coords(pressure=pressures)
         for name, entries in grid_fields.items():
-            variable_attrs = dict(entries[0][2], grid_mapping="crs")
+            variable_attrs = dict(entries[0][2], grid_mapping="crs", **context)
+            if fingerprint:
+                variable_attrs["physical_grid_id"] = fingerprint
             if variable_attrs["vertical_type"] == "isobaricInhPa":
                 entries.sort(key=lambda item: item[0], reverse=True)
                 variable_attrs.pop("vertical_level")
@@ -210,7 +222,7 @@ def routes(spec, package, registry, lead):
             omitted[name] = "no requested levels present in configured model product"
         elif name in spec.get("unavailable_parameters", []):
             omitted[name] = "field absent from configured model product"
-        elif lead == 0 and name == "qpf":
+        elif lead == 0 and name in ACCUMULATIONS:
             omitted[name] = "no analysis-hour accumulation"
         elif name == "land_mask" and spec.get("land_mask_in_native"):
             routed["native"].append(name)

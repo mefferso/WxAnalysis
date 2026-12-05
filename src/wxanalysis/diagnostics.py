@@ -8,6 +8,9 @@ import xarray as xr
 from metpy.units import units
 from pyproj import CRS, Proj, Transformer
 
+from .precipitation import ACCUMULATIONS
+from .provenance import physical_grid_id
+
 
 def quantity(field, target):
     # Earlier WxAnalysis NetCDF serialization lost the pressure coordinate attrs.
@@ -22,11 +25,34 @@ class NativeDiagnostics:
 
     def __init__(self, dataset, surface_pressure=None):
         self.ds = dataset
-        self.surface_pressure = surface_pressure
+        self.surface_pressure = None
+        self.surface_lineage = {}
         if surface_pressure is not None:
-            for name in ("latitude", "longitude", "time", "forecast_reference_time"):
-                if name not in surface_pressure.coords or not surface_pressure[name].variable.equals(dataset[name].variable):
-                    raise ValueError(f"Surface pressure and native grid differ in {name}")
+            self._bind_surface(surface_pressure)
+
+    def _bind_surface(self, surface):
+        if isinstance(surface, xr.Dataset):
+            field = surface["surface_pressure"]
+            lineage = surface.attrs
+            fingerprint = physical_grid_id(surface)
+        else:
+            field = surface
+            lineage = field.attrs
+            fingerprint = lineage.get("physical_grid_id")
+        for name in ("latitude", "longitude", "time", "forecast_reference_time"):
+            if name not in field.coords or not field[name].variable.equals(self.ds[name].variable):
+                raise ValueError(f"Surface pressure and native grid differ in {name}")
+        if field.name != "surface_pressure" or field.dims != ("y", "x"):
+            raise ValueError("Expected native 2-D surface pressure")
+        for name in ("model", "initialization", "valid_time"):
+            if not self.ds.attrs.get(name) or lineage.get(name) != self.ds.attrs[name]:
+                raise ValueError(f"Surface pressure provenance differs or lacks {name}")
+        if not fingerprint or fingerprint != physical_grid_id(self.ds):
+            raise ValueError("Surface pressure physical grid fingerprint differs or is missing")
+        self.surface_pressure = field
+        self.surface_lineage = {"surface_pressure_" + name: lineage[name] for name in
+                                ("model", "initialization", "valid_time", "product", "source") if name in lineage}
+        self.surface_lineage["surface_pressure_physical_grid_id"] = fingerprint
 
     @cached_property
     def geometry(self):
@@ -91,7 +117,7 @@ class NativeDiagnostics:
         return xr.DataArray(
             magnitude, coords=field.coords, dims=field.dims, name=name,
             attrs={"units": str(values.units), "method": method, "derived": 1, "grid_mapping": "crs",
-                   "source_parameters": ",".join(inputs),
+                   "source_parameters": ",".join(inputs), **self.surface_lineage,
                    **{key: self.ds.attrs[key] for key in
                       ("model", "initialization", "valid_time", "source") if key in self.ds.attrs}},
         )
@@ -191,6 +217,7 @@ class NativeDiagnostics:
         winds = self.winds(orientation="earth_relative")
         template = self.ds.isel(pressure=np.flatnonzero(use)[0], drop=True)
         transport = NativeDiagnostics(template)
+        transport.surface_lineage = self.surface_lineage
         output = {}
         for name, wind in zip(("eastward", "northward"), winds, strict=True):
             plume = (q * wind).to("m/s").magnitude[use]
@@ -207,7 +234,7 @@ def precipitation_window_mean_rate(accumulation):
     """Water-equivalent average mm/h over the field's explicit GRIB window."""
     from datetime import datetime
 
-    if accumulation.attrs.get("parameter") != "qpf":
+    if accumulation.attrs.get("parameter") not in ACCUMULATIONS:
         raise ValueError("Expected a QPF accumulation")
     start = datetime.fromisoformat(accumulation.attrs["interval_start"])
     end = datetime.fromisoformat(accumulation.attrs["interval_end"])
@@ -217,5 +244,5 @@ def precipitation_window_mean_rate(accumulation):
     water = quantity(accumulation, "kg/m^2").magnitude
     value = accumulation.copy(data=np.where(water >= 0, water / hours, np.nan))
     value.attrs.update(parameter="precipitation_window_mean_rate", units="mm/h", derived=1,
-                       source_parameters="qpf", method="Water-equivalent accumulated mass divided by hours")
+                       source_parameters=accumulation.attrs["parameter"], method="Water-equivalent accumulated mass divided by hours")
     return value.rename("precipitation_window_mean_rate")
