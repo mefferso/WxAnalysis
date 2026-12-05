@@ -211,6 +211,54 @@ def _hourly_qpf(ds, time):
     return candidates
 
 
+def _vertical_identity(field):
+    """Resolve a single physical surface without inferring it from a variable name."""
+    attrs = field.attrs
+    kind = attrs.get("vertical_type")
+    declared_level = attrs.get("vertical_level")
+    height_refs = {
+        "heightAboveGround": "ground",
+        "heightAboveSea": "mean_sea_level",
+        "heightAboveSeaLevel": "mean_sea_level",
+    }
+    fixed_surfaces = {
+        "surface": "ground_surface", "meanSea": "mean_sea_level",
+        "atmosphere": "entire_atmosphere", "atmosphereSingleLayer": "entire_atmosphere",
+        "entireAtmosphere": "entire_atmosphere",
+    }
+    if kind in fixed_surfaces:
+        identity = {"coordinate": "surface", "reference": fixed_surfaces[kind], "level": None, "units": None}
+    else:
+        pressure = kind in {"isobaricInhPa", "isobaricInPa"}
+        if not pressure and kind not in height_refs:
+            raise ValueError(f"Unknown or unsupported physical vertical surface for {field.name}")
+        coord_name = "pressure" if pressure else "height"
+        expected_units = ("Pa" if kind == "isobaricInPa" else "hPa") if pressure else "m"
+        coordinate = field.coords.get(coord_name)
+        # A pressure coordinate can coexist with an unrelated field after Dataset.sel.
+        # Its numeric value is meaningful only for a declared pressure field.
+        scales = {"Pa": 0.01, "hPa": 1, "mb": 1} if pressure else {"m": 1, "km": 1000}
+        units = attrs.get("vertical_units", expected_units)
+        if declared_level is not None and units not in scales:
+            raise ValueError(f"Unknown vertical units for {field.name}")
+        level = float(declared_level) * scales[units] if declared_level is not None else None
+        if coordinate is not None:
+            coordinate_units = coordinate.attrs.get("units", expected_units)
+            if coordinate.ndim != 0 or coordinate_units not in scales:
+                raise ValueError(f"Expected one scalar physical vertical coordinate for {field.name}")
+            observed_level = float(coordinate.item()) * scales[coordinate_units]
+            if level is not None and not math.isclose(level, observed_level, rel_tol=0, abs_tol=1e-7):
+                raise ValueError(f"Conflicting vertical levels for {field.name}")
+            level = observed_level
+        if level is None or not math.isfinite(level) or (pressure and level <= 0):
+            raise ValueError(f"Missing physical vertical level for {field.name}")
+        identity = {"coordinate": coord_name, "reference": "isobaric" if pressure else height_refs[kind],
+                    "level": round(level, 7), "units": "hPa" if pressure else "m"}
+    method = {key: attrs[key] for key in ("vertical_type", "vertical_interpolation", "vertical_method", "method")
+              if key in attrs}
+    return identity, method
+
+
 def matched_quiet_environment(histories, environments, *, anchor, bounds, variables,
                               history_hours=2, buffer_km=20, sample_km=15, echo_dbz=20,
                               rain_mm=0.254, minimum_fraction=0.5, minimum_samples=10):
@@ -238,6 +286,13 @@ def matched_quiet_environment(histories, environments, *, anchor, bounds, variab
     required = [anchor - timedelta(hours=i) for i in range(history_hours - 1, -1, -1)]
     common = np.ones(len(targets), bool)
     per_model, values, metadata = {}, {}, {}
+    verticals = {}
+    for model, env in environments.items():
+        verticals[model] = {name: _vertical_identity(env[name]) for name in variables}
+    for name in variables:
+        identities = [verticals[model][name][0] for model in verticals]
+        if any(item != identities[0] for item in identities[1:]):
+            raise ValueError(f"Incompatible physical vertical surfaces for {name}")
     for model, frames in histories.items():
         env = environments[model]
         lookup = {stamp(ds): ds for ds in frames}
@@ -288,8 +343,10 @@ def matched_quiet_environment(histories, environments, *, anchor, bounds, variab
             if field.dims != ("y", "x"):
                 raise ValueError("Environmental variables must be selected to a single horizontal level")
             sampled = field.values.ravel()[ix]
+            identity, method = verticals[model][name]
             metadata[model][name] = {"units": field.attrs.get("units"),
-                                     "wind_orientation": field.attrs.get("wind_orientation")}
+                                     "wind_orientation": field.attrs.get("wind_orientation"),
+                                     "vertical_identity": identity, "vertical_provenance": method}
             selected[name] = sampled
             local &= np.isfinite(sampled)
         common &= local

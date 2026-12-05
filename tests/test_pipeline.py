@@ -126,8 +126,9 @@ def test_object_size_validates_ranged_response(monkeypatch):
     from wxanalysis.source import object_size
 
     def session(status, content_range):
-        def get_response(url, *, headers, timeout, stream):
-            assert headers == {"Range": "bytes=0-0"} and stream
+        def get_response(url, *, params, headers, timeout, stream):
+            assert headers["Range"] == "bytes=0-0" and stream
+            assert headers["Cache-Control"] == "no-cache" and "wxanalysis_object_probe" in params
             return nullcontext(SimpleNamespace(
                 status_code=status, headers={"Content-Range": content_range}, raise_for_status=lambda: None,
             ))

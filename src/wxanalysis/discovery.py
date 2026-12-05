@@ -6,7 +6,7 @@ import re
 
 import requests
 
-from .pipeline import package_levels, product_selections, routes
+from .pipeline import excluded_pressure_levels, package_levels, product_selections, routes
 from .source import horizon, index, inventory_digest, product_url, select
 
 
@@ -61,11 +61,7 @@ def discover_valid(spec, anchor, count, valids, package, registry, *, strict_fie
             routed, omitted = routes(spec, package, registry, lead)
             absent = {product: names for product, names in routed.items() if product not in spec}
             routed = {product: names for product, names in routed.items() if product in spec}
-            excluded_levels = {
-                name: sorted(set(package["pressure_hpa"]) - set(supported))
-                for name, supported in spec.get("pressure_availability", {}).items()
-                if name in package["parameters"] and set(package["pressure_hpa"]) - set(supported)
-            }
+            excluded_levels = excluded_pressure_levels(spec, package)
             check = {"valid_time": valid.isoformat(), "lead_hour": lead, "omitted_parameters": omitted,
                      "unconfigured_products": absent, "omitted_pressure_levels_hpa": excluded_levels, "products": []}
             trial["checks"].append(check)
