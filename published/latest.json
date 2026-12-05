@@ -33,11 +33,7 @@
       "errors": []
     }
   },
-  "requested_leads": [
-    0,
-    3,
-    6
-  ],
+  "requested_leads": [],
   "valid_time_range": [
     "2026-12-06T06:00:00+00:00",
     "2026-12-06T06:00:00+00:00"
@@ -51,7 +47,7 @@
     "url": "https://github.com/mefferso/WxAnalysis/actions/runs/47477756443/artifacts/15914516551",
     "retention_days": 14,
     "download": "gh run download 47477756443 -R mefferso/WxAnalysis -n wxanalysis-47477756443-1",
-    "size_bytes": 3756237
+    "uncompressed_size_bytes": 3756237
   },
   "point_csvs": {
     "KAEX": {
@@ -138,5 +134,19 @@
       "available_rows": 69,
       "truncated": true
     }
+  },
+  "requested_valid_times": [
+    "2026-12-06T06:00:00+00:00"
+  ],
+  "processed_leads": {
+    "hrrr": [
+      30
+    ],
+    "rap": [
+      33
+    ],
+    "rrfs": [
+      30
+    ]
   }
 }

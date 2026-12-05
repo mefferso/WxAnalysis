@@ -20,7 +20,7 @@ rrfs:
   interval: 1
   short_horizon: 18
   extended_cycles: [0, 6, 12, 18]
-  extended_horizon: 60
+  extended_horizon: 84
   resolution_km: 3
   grid: https://noaa-rrfs-ops-pds.s3.amazonaws.com/rrfs.{date}/{cycle}/rrfs.t{cycle}z.prslev.3km.f{lead:03d}.conus.grib2
   surface: https://noaa-rrfs-ops-pds.s3.amazonaws.com/rrfs.{date}/{cycle}/rrfs.t{cycle}z.2dfld.3km.f{lead:03d}.conus.grib2

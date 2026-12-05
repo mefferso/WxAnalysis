@@ -54,8 +54,8 @@ def main():
         names = list(dict.fromkeys(item.strip().lower() for item in args.models.split(",")))
         if not set(names) <= models.keys():
             raise ValueError(f"Unknown model(s): {set(names) - models.keys()}")
-        if not 0 < args.cycles <= 6 or not 0 < args.interval <= 60 or not 0 <= args.horizon <= 60:
-            raise ValueError("Expected 1–6 cycles, a 1–60 hour interval, and a 0–60 hour horizon")
+        if not 0 < args.cycles <= 6 or not 0 < args.interval <= 60 or not 0 <= args.horizon <= 84:
+            raise ValueError("Expected 1–6 cycles, a 1–60 hour interval, and a 0–84 hour horizon")
         if not 0 < args.download_mib <= 4096:
             raise ValueError("Expected a download budget between 1 and 4096 MiB")
         domains = load(args.config, "domains")
@@ -86,8 +86,8 @@ def main():
         leads = sorted(set(map(int, args.leads.split(",")))) if args.leads else list(
             range(0, args.horizon + 1, args.interval)
         )
-        if not leads or leads[0] < 0 or leads[-1] > 60:
-            raise ValueError("Forecast leads must be between 0 and 60 hours")
+        if not leads or leads[0] < 0 or leads[-1] > 84:
+            raise ValueError("Forecast leads must be between 0 and 84 hours")
         if args.output.exists():
             raise ValueError(f"Output path already exists: {args.output}")
     except (ValueError, KeyError, OSError, yaml.YAMLError) as exc:

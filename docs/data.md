@@ -40,3 +40,5 @@ Select only the needed file, forecast lead and variable. The first-threshold uti
 ## Hosted validation
 
 [GitHub Actions run 47477756443](https://github.com/mefferso/WxAnalysis/actions/runs/47477756443) ran the December 6 smoke test on the 06Z valid time. It published four NetCDF files and 966 point/profile rows from 52.9 MiB of selected GRIB. HRRR and RRFS initialized December 5 at 00Z (F030), and RAP initialized December 4 at 21Z (F033). The artifact contents were downloaded through the GitHub connector, checked against GitHub's ZIP SHA-256 and reopened in Python. The GitHub connector also read the public pointer and station CSV. This was a one-time verification on the initial merge. The trigger was removed after the run.
+
+The [operational RRFS data registry](https://registry.opendata.aws/noaa-rrfs-ops/) documents hourly deterministic runs to F018 and the 00/06/12/18Z cycles to F084. The application checks the published index for each selected file because source coverage and archive lag can vary.
