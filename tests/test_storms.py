@@ -18,7 +18,7 @@ def frame(hour, echoes=(), model="hrrr", *, qpf=True):
         data[row, col] = 45
     ds["reflectivity"] = (("y", "x"), data, {"units": "dBZ"})
     ds["temperature_2m"] = (("y", "x"), np.full((9, 9), 295. if model == "hrrr" else 296.),
-                           {"units": "K"})
+                           {"units": "K", "vertical_type": "heightAboveGround", "vertical_level": 2})
     if qpf:
         ds["qpf"] = (("y", "x"), np.zeros((9, 9)),
                      {"parameter": "qpf", "units": "kg m**-2", "interval_end": time.isoformat(),

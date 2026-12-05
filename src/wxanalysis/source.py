@@ -8,7 +8,7 @@ from hashlib import sha256
 from itertools import groupby
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from time import time
+from time import time, time_ns
 import json
 import os
 import re
@@ -54,16 +54,29 @@ CACHE_TTL = 600
 MAX_INDEX_BYTES = 2 * 1024**2
 
 
-def index(url):
-    """Positive inventories can be reused for ten minutes in an optional disk cache."""
-    return _index(url, os.environ.get("WXANALYSIS_CACHE_DIR"), int(time() // CACHE_TTL))
+class InventoryUnavailable(Exception):
+    """Transient missing inventory; never retained by a positive cache."""
+
+
+def index(url, *, revalidate=False):
+    """Reuse positive discovery results, or fetch an independent origin inventory."""
+    directory = os.environ.get("WXANALYSIS_CACHE_DIR")
+    try:
+        if revalidate:
+            return _origin_index(url, _cache_path(url, directory), fresh=True)
+        return _index(url, directory, int(time() // CACHE_TTL))
+    except InventoryUnavailable:
+        return []
+
+
+def _cache_path(url, directory):
+    return Path(directory) / "indexes" / (sha256(url.encode()).hexdigest() + ".idx") if directory else None
 
 
 @lru_cache(maxsize=128)
 def _index(url, cache_directory, _time_bucket):
-    cache_path = None
-    if cache_directory:
-        cache_path = Path(cache_directory) / "indexes" / (sha256(url.encode()).hexdigest() + ".idx")
+    cache_path = _cache_path(url, cache_directory)
+    if cache_path:
         try:
             age = time() - cache_path.stat().st_mtime
             if 0 <= age < CACHE_TTL and cache_path.stat().st_size <= MAX_INDEX_BYTES:
@@ -72,16 +85,23 @@ def _index(url, cache_directory, _time_bucket):
                     return records
         except (OSError, ValueError):
             pass
+    return _origin_index(url, cache_path)
+
+
+def _origin_index(url, cache_path, *, fresh=False):
+    request = {"params": {"wxanalysis_revalidate": time_ns()}, "headers": {"Cache-Control": "no-cache"}} if fresh else {}
     with http() as session:
-        response = session.get(url + ".idx", timeout=(8, 25))
+        response = session.get(url + ".idx", timeout=(8, 25), **request)
         if response.status_code in (403, 404):
-            return []
+            raise InventoryUnavailable
         response.raise_for_status()
         if len(response.content) > MAX_INDEX_BYTES:
             raise ValueError(f"Index exceeds the configured size limit for {url}")
     body = response.text
     records = _parse_index(url, body)
-    if records and cache_path:
+    if not records:
+        raise InventoryUnavailable
+    if cache_path:
         temporary = None
         try:
             cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -174,49 +194,77 @@ def ranges(records, selected, total):
     return result
 
 
-def object_size(url):
+@dataclass(frozen=True)
+class ObjectRevision:
+    size: int
+    etag: str | None = None
+    version: str | None = None
+
+    @property
+    def status(self):
+        return "validated_ranges" if self.etag or self.version else "unverified_no_strong_validator"
+
+
+def object_revision(url):
+    """Probe the original GRIB object before reading any selected message."""
     with http() as session:
-        with session.get(f"{url}?wxanalysis_size=1", headers={"Range": "bytes=0-0"},
+        with session.get(url, params={"wxanalysis_object_probe": time_ns()},
+                         headers={"Range": "bytes=0-0", "Cache-Control": "no-cache", "Accept-Encoding": "identity"},
                          timeout=(8, 25), stream=True) as response:
             response.raise_for_status()
             match = re.fullmatch(r"bytes 0-0/(\d+)", response.headers.get("Content-Range", ""))
             if response.status_code != 206 or match is None:
                 raise ValueError(f"Server did not report total GRIB size for {url}")
-            return int(match[1])
+            etag = response.headers.get("ETag", "")
+            version = response.headers.get("x-amz-version-id")
+            return ObjectRevision(int(match[1]), etag if re.fullmatch(r'"[^"]+"', etag) else None,
+                                  version if version and version != "null" else None)
 
 
-def fetch_range(task, url, folder):
+def object_size(url):
+    return object_revision(url).size
+
+
+def fetch_range(task, url, folder, revision=None):
     start, stop, _ = task
+    revision = revision or object_revision(url)
     header = f"bytes={start}-{stop - 1}"
+    headers = {"Range": header, "Accept-Encoding": "identity"}
+    if revision.etag:
+        headers["If-Match"] = revision.etag
+    params = {"wxanalysis_range": f"{start}-{stop - 1}"}
+    if revision.version:
+        params["versionId"] = revision.version
     with http() as session:
-        for target in (url, f"{url}?wxanalysis_range={start}-{stop - 1}"):
-            with session.get(target, headers={"Range": header, "Accept-Encoding": "identity"},
-                             timeout=(8, 45), stream=True) as response:
-                response.raise_for_status()
-                expected = rf"bytes {start}-{stop - 1}/\d+"
-                if response.status_code != 206 or not re.fullmatch(
-                    expected, response.headers.get("Content-Range", "")
-                ):
-                    continue
-                path = folder / f"{start}.grib2"
-                remaining = stop - start
-                with path.open("wb") as output:
-                    for chunk in response.iter_content(chunk_size=128 * 1024):
-                        remaining -= len(chunk)
-                        if remaining < 0:
-                            raise ValueError(f"Oversized ranged response for {url}")
-                        output.write(chunk)
-                with path.open("rb") as stream:
-                    magic = stream.read(4)
-                if remaining or magic != b"GRIB":
-                    raise ValueError(f"Truncated or invalid GRIB message for {url} {header}")
-                return path
-    raise ValueError(f"Server did not return exact range for {url} {header}")
+        with session.get(url, params=params, headers=headers, timeout=(8, 45), stream=True) as response:
+            if response.status_code == 412:
+                raise ValueError(f"GRIB object revision changed for {url}")
+            response.raise_for_status()
+            if response.status_code != 206 or response.headers.get("Content-Range") != (
+                f"bytes {start}-{stop - 1}/{revision.size}"
+            ):
+                raise ValueError(f"Server did not return the expected exact range and object size for {url} {header}")
+            if ((revision.etag and response.headers.get("ETag") != revision.etag)
+                    or (revision.version and response.headers.get("x-amz-version-id") != revision.version)):
+                raise ValueError(f"GRIB object revision changed or was not confirmed for {url} {header}")
+            path = folder / f"{start}.grib2"
+            remaining = stop - start
+            with path.open("wb") as output:
+                for chunk in response.iter_content(chunk_size=128 * 1024):
+                    remaining -= len(chunk)
+                    if remaining < 0:
+                        raise ValueError(f"Oversized ranged response for {url}")
+                    output.write(chunk)
+            with path.open("rb") as stream:
+                magic = stream.read(4)
+            if remaining or magic != b"GRIB":
+                raise ValueError(f"Truncated or invalid GRIB message for {url} {header}")
+            return path
 
 
-def download(tasks, url, folder):
+def download(tasks, url, folder, revision):
     with ThreadPoolExecutor(max_workers=6) as pool:
         for start in range(0, len(tasks), 12):
             batch = tasks[start:start + 12]
-            files = pool.map(lambda task: fetch_range(task, url, Path(folder)), batch)
+            files = pool.map(lambda task: fetch_range(task, url, Path(folder), revision), batch)
             yield from zip(batch, files, strict=True)

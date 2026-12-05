@@ -66,7 +66,8 @@ def main():
             env_path = next((args.root / f"env-{model}" / "grids").glob("*.nc"))
             env = stack.enter_context(xr.open_dataset(env_path))
             u, v = NativeDiagnostics(env).winds("u_10m", "v_10m", orientation="earth_relative")
-            env["wind_speed_10m"] = (("y", "x"), np.hypot(u.magnitude, v.magnitude), {"units": "m/s"})
+            env["wind_speed_10m"] = (("y", "x"), np.hypot(u.magnitude, v.magnitude),
+                                      {"units": "m/s", "vertical_type": "heightAboveGround", "vertical_level": 10})
             environments[model] = env
         match_started = perf_counter()
         quiet = matched_quiet_environment(

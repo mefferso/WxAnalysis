@@ -147,6 +147,9 @@ jobs:
               stream.write(f"- {manifest['point_rows']:,} point rows\n")
               stream.write(f"- {manifest['selected_bytes'] / 1024**2:.1f} MiB selected GRIB\n")
               stream.write(f"- {len(manifest['products'])} product reports\n")
+              validated = sum(product.get("grib_object", {}).get("identity") == "validated_ranges"
+                              for product in manifest["products"])
+              stream.write(f"- {validated} products with independently validated GRIB range identity\n")
               stream.write("- See manifest.json for timing, field-level QC, and availability.\n")
               for phase, seconds in manifest.get("timing_seconds", {}).items():
                   stream.write(f"- {phase}: {seconds:.2f} s\n")

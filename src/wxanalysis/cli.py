@@ -8,7 +8,7 @@ from time import perf_counter
 import yaml
 
 from .discovery import discover_valid
-from .pipeline import dump, routes, run
+from .pipeline import dump, excluded_pressure_levels, routes, run
 from .refs import FIELDS as ENSEMBLE_FIELDS
 from .source import discover, horizon
 
@@ -117,6 +117,7 @@ def main():
         parser.error(str(exc))
 
     plan, unavailable, discovery, required = [], [], {}, []
+    explicit_gaps = {}
     discovery_started = perf_counter()
     for model in names:
         spec = models[model]
@@ -151,6 +152,16 @@ def main():
                     unavailable.append({"model": model, "initialization": cycle.isoformat(), "lead_hour": lead,
                                         "reason": "outside configured model cycle or horizon"})
                     continue
+                if model in exact:
+                    _, omitted_fields = routes(spec, package, registry, lead)
+                    missing = [{"parameter": name, "reason": reason} for name, reason in sorted(omitted_fields.items())
+                               if args.parameters]
+                    if args.pressure_levels:
+                        missing.extend({"parameter": name, "levels_hpa": levels,
+                                        "reason": "requested pressure levels not supported"}
+                                       for name, levels in sorted(excluded_pressure_levels(spec, package).items()))
+                    if missing:
+                        explicit_gaps[model, cycle.isoformat(), (cycle + timedelta(hours=lead)).isoformat()] = missing
                 plan.append((model, spec, cycle, lead))
     discovery_seconds = perf_counter() - discovery_started
     manifest = run(args.output, plan, bounds, stations, package, registry, args.download_mib * 1024**2,
@@ -162,6 +173,13 @@ def main():
         dump(args.output / "discovery.json", {
             "schema_version": 1, "package": package, "models": discovery,
         })
+    if explicit_gaps:
+        manifest["explicit_coverage_gaps"] = [
+            {"model": model, "initialization": cycle, "valid_time": valid, "unsatisfied_fields": fields}
+            for (model, cycle, valid), fields in explicit_gaps.items()
+        ]
+        if manifest["status"] in {"complete", "inventory"}:
+            manifest["status"] = "partial"
     if valids:
         expected_inventories = {
             (model, trial["initialization"], check["valid_time"], product["product"]): product["inventory_sha256"]
@@ -185,8 +203,11 @@ def main():
             reports = by_time.get((model, cycle, valid), [])
             lead = int((parse_utc(valid) - parse_utc(cycle)).total_seconds() / 3600)
             successful = [r for r in reports if r["status"] == "complete" and r.get("available")]
+            gaps = explicit_gaps.get((model, cycle, valid), [])
             if (model, cycle, lead) in omitted:
                 status = "outside_model_horizon"
+            elif gaps:
+                status = "incomplete_requested_fields"
             elif args.inventory_only:
                 status = "inventory" if any(r.get("inventory_fields") for r in reports) else "missing"
                 if any(r["status"] == "changed_inventory" for r in reports):
@@ -197,7 +218,8 @@ def main():
                 status = "incomplete"
             exact_coverage.append({"model": model, "initialization": cycle, "valid_time": valid,
                                    "lead_hour": lead, "status": status,
-                                   "products": {r["product"]: r["status"] for r in reports}})
+                                   "products": {r["product"]: r["status"] for r in reports},
+                                   **({"unsatisfied_fields": gaps} if gaps else {})})
         for model, entry in discovery.items():
             for _ in range(entry["requested_cycle_count"] - len(entry["cycles"])):
                 exact_coverage.extend({"model": model, "initialization": None, "valid_time": valid.isoformat(),
@@ -212,6 +234,8 @@ def main():
         or any((model, cycle) not in coverage for cycle in entry["cycles"])
         for model, entry in discovery.items()
     ):
+        manifest["status"] = "partial"
+    if args.inventory_only and any(report["status"] == "changed_inventory" for report in manifest["products"]):
         manifest["status"] = "partial"
     if args.inventory_only and not any(entry.get("inventory_fields") for entry in manifest["products"]):
         manifest["status"] = "failed"

@@ -19,7 +19,7 @@ from .precipitation import ACCUMULATIONS, WATER_UNITS
 from .provenance import physical_grid_id
 from .refs import FIELDS as ENSEMBLE_FIELDS, ensemble_metadata
 from .grib import Grid, fields, get, identity
-from .source import download, index, inventory_digest, object_size, product_url, ranges, select
+from .source import download, index, inventory_digest, object_revision, product_url, ranges, select
 
 MAX_OUTPUT = 3 * 1024**3
 
@@ -71,7 +71,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
     }
     report = {**context, "requested": sorted(parameters), "available": [], "missing": [],
               "selected_bytes": 0, "status": "missing"}
-    records = index(url)
+    records = index(url, revalidate=True)
+    report["inventory_revalidated"] = True
     if records:
         report["inventory_sha256"] = inventory_digest(records)
     timing = {"inventory": perf_counter() - started}
@@ -84,8 +85,12 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
         report["missing"] = sorted(parameters)
         report["error"] = "No requested indexed fields" if records else "Index absent or inaccessible"
         return report, []
-    tasks = ranges(records, selected, object_size(url) if records[-1] in selected
-                   or records[-1].offset in {item.offset for item in selected} else 0)
+    needs_size = records[-1].offset in {item.offset for item in selected}
+    revision = object_revision(url) if not inventory_only or needs_size else None
+    if revision:
+        report["grib_object"] = {"size_bytes": revision.size, "etag": revision.etag, "version": revision.version,
+                                 "identity": revision.status if not inventory_only else "inventory_only_probe"}
+    tasks = ranges(records, selected, revision.size if revision else 0)
     report["selected_bytes"] = sum(stop - start for start, stop, _ in tasks)
     report["inventory_fields"] = len(selected)
     timing["range_plan"] = perf_counter() - started
@@ -110,7 +115,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
     timing.update(range_wait=0.0, decode_and_sample=0.0, netcdf=0.0)
     with TemporaryDirectory(prefix="ranges-", dir=root) as folder:
         started = perf_counter()
-        for (_, _, messages), path in download(tasks, url, folder):
+        for (_, _, messages), path in download(tasks, url, folder, revision):
             timing["range_wait"] += perf_counter() - started
             started = perf_counter()
             for record, handle in fields(path, messages):
@@ -274,6 +279,12 @@ def routes(spec, package, registry, lead):
             package.get("native_parameters", [name for name in registry if name.startswith("native_")])
         )
     return {product: names for product, names in routed.items() if names}, omitted
+
+
+def excluded_pressure_levels(spec, package):
+    return {name: sorted(set(package["pressure_hpa"]) - set(supported))
+            for name, supported in spec.get("pressure_availability", {}).items()
+            if name in package["parameters"] and set(package["pressure_hpa"]) - set(supported)}
 
 
 def run(root, plan, bounds, stations, package, registry, budget, inventory_only, event):
