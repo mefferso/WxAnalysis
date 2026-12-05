@@ -1,0 +1,27 @@
+# Native-grid storm-object QA
+
+## Repeat the December 6 check
+
+Use HRRR and RRFS initialized December 5 at 00Z, and RAP initialized December 4 at 21Z. For each model, run `wxanalysis --models MODEL --exact MODEL=CYCLE --vertical pressure --parameters reflectivity,qpf --domain=-96,28,-88,34 --output CASE/objects-MODEL`. Use leads 18–45 inclusive for HRRR and RRFS, and 21–48 inclusive for RAP, with every hour listed in `--leads`. All three have the same 28 valid times from 18Z December 5 through 21Z December 6. Use the same model, cycle and domain in a second run with `--valid 2026-12-06T04:00Z --parameters temperature_2m,dewpoint_2m,u_10m,v_10m --output CASE/env-MODEL`. Each case directory is an ordinary WxAnalysis export.
+
+Run `python examples/phase3_storms.py CASE summary.json --tracks tracks.json`. The summary includes lineage and threshold-dependent event counts. The optional graph lists every native object, cell-area sum, corridor-intersecting area, centroid, proposed parents and children, and overlap. The script analyzes 25, 35 and 40 dBZ at a common 100 km² physical minimum. The corridor is 91.55–89.95°W and 30.30–31.50°N. The western domain includes upstream eastern Texas. See the [machine-readable case results](phase3-storm-summary.json).
+
+## Interpret the graph
+
+Label eight-connected cells above the configurable threshold. Sum their physical areas from projected spacing divided by the directional map-scale product. Values stay on their native grids. This applies the same physical minimum to 3-km and 13-km products, though differing resolution still changes the objects and their sampled amplitudes.
+
+Compare adjacent snapshots on the same model, cycle, product, and verified physical grid. Keep all overlapping or speed-feasible links. The default horizontal search permits up to 30 m/s over one hour, with distances bounded conservatively by the native map scales. A distance-only link is explicitly uncertain. Positive overlaps on multiple branches produce split/merge **candidates**. Other many-to-many associations stay ambiguous. There is no extrapolation across a time gap. Coverage edges and missing grid cells inside the displacement envelope veto an interior-development or dissipation interpretation. An unlinked new interior object can be a local initiation candidate after a quiet previous footprint, or a redevelopment candidate when there is older threshold coverage and a sampled lull. These labels describe reflectivity objects at this threshold and resolution, not uninterrupted cell identity or physical causes. A unique link crossing into the corridor is an upstream-arrival candidate. Domain entry and exit labels retain the possibility of coverage gain or loss.
+
+## Matched environment
+
+The case samples the 04Z environment on a common 15-km equal-area lattice, with 03Z and 04Z histories. Each model must have both reflectivity and native one-hour total precipitation ending at each history time. No multi-hour total fills a missing hour. For every model and time, exclude history cells at or above 20 dBZ or 0.254 mm and buffer activity and coverage edges by 20 km. Use nearest native cells on the lattice within a native cell-distance bound and intersect the surviving geographic samples. The comparison requires at least 10 common samples and 50% common coverage. The JSON reports the usable area and coordinates, per-model eligible counts and either matched means or a coverage veto. Speed is calculated from the 10-m wind pair. This comparison describes a common largely quiet sample before the 05Z snapshot. Earlier modification and sub-hourly motion remain unresolved.
+
+The method is limited to regular native Lambert grids and sampled object topology. It does not establish observed storm evolution, continuous ancestry, unambiguous sub-hourly motion, or environmental causality. Use higher frequency data and observations where available.
+
+## December 6 results
+
+At 35 dBZ and 100 km², the first qualifying object intersected the corridor at 21Z December 5 in RRFS, 23Z in HRRR, and 00Z December 6 in RAP. All three had qualifying corridor objects at 21Z December 6. That ordering differs from the earlier box-maximum-only method because small echoes can cross the intensity threshold without forming a qualifying object. The graph retained unresolved associations for all corridor detections at this threshold with the 30 m/s search. It did not identify a unique upstream arrival in the default corridor comparison. Candidate counts are sampled objects and can include multiple detection times for one echo system.
+
+The 04Z environmental test had 90 lattice points. HRRR, RAP and RRFS individually retained 72, 3 and 36 quiet points, respectively. Their intersection retained **one out of 90 points**, approximately 225 km². The comparison correctly declined to report matched means. Individual-model means from different geographic samples cannot resolve the timing mechanism in this case.
+
+Repeat with `--thresholds 35 --maximum-speed-ms 15` to test sensitivity. Reducing the search bound from 30 to 15 m/s produced one possible RRFS corridor entry and more unlinked interior growth candidates, without resolving associations. The summary includes both settings. This sensitivity is a reason to preserve alternative links and avoid describing any particular object as continuously tracked through the lull.
