@@ -47,3 +47,34 @@ detections had an ambiguous sub-area precursor across the three thresholds.
 The 35 dBZ corridor ordering and counts were preserved (RRFS 21Z, 28; HRRR 23Z,
 82; RAP 00Z, 57). The matched-environment calculation still retained one of 90
 lattice points and withheld the means.
+
+## Loss of a qualifying footprint
+
+When a parent has an observable movement envelope and no qualifying child,
+above-threshold objects that fall below the area minimum can still be
+plausible successors. The parent gets `sub_area_successor_candidate` and
+`end_association_uncertain`. Its evidence lists the successor footprints'
+physical area, nearest distance, overlap and peak reflectivity. Qualifying
+nodes and their ordinary graph edges retain the configured area filter.
+Coverage gaps and domain edges retain their existing vetoes. These are
+candidate associations and cannot identify uninterrupted storm identity.
+
+Reproduce with NOAA HRRR initialized December 5 at 18Z and leads 26–27.
+
+```sh
+wxanalysis --models hrrr --exact hrrr=2026-12-05T18:00Z \
+  --leads 26,27 --parameters reflectivity --vertical pressure \
+  --domain=-96,28,-88,34 --output shrink-case
+```
+
+Open the two `shrink-case/grids/*.nc` exports and call
+`track_echoes(frames, StormConfig(40, 100, 15))`. The 20Z UTC December 6 parent
+centered at 31.29545°N, 90.64937°W covers 141.8 km². The following hour
+includes a 79.8 km² candidate with 17.7 km² of overlap and a 48.75 dBZ
+peak. The parent now reports a sub-area successor with uncertain association.
+
+The two-frame replay took a median 0.17 s across seven repeats in the
+validation environment, compared with 0.17 s before the change (0.172 s
+and 0.165 s before rounding). Both graphs retained the same 49 qualifying
+nodes. The additional footprint scan only applies when a qualifying
+parent has no qualifying child and the motion envelope is observable.

@@ -196,3 +196,33 @@ def test_graph_identifiers_for_two_cycles_and_tracking_settings():
              for cfg in configs for node in track_echoes(group, cfg)]
     assert len(nodes) == 40
     _assert_graph(nodes)
+
+
+@pytest.mark.parametrize("cells,overlap", [([(4, 4)], True), ([(4, 6)], False)])
+def test_sub_area_successor_abstains_with_overlap_or_distance(cells, overlap):
+    cfg = StormConfig(minimum_area_km2=9, maximum_speed_ms=1)
+    a = frame(1, [(4, 4), (4, 5)])
+    b = frame(2, cells)
+    nodes = track_echoes([a, b], cfg)
+    assert len(nodes) == 1 and nodes[0]["end_event"] == "sub_area_successor_candidate"
+    assert nodes[0]["end_association_uncertain"]
+    assert nodes[0]["children"] == []
+    evidence, = nodes[0]["sub_area_successors"]
+    assert (evidence["overlap_km2"] > 0) == overlap
+    assert (evidence["distance_m"] == 0) == overlap
+    assert evidence["max_dbz"] == 45
+    assert 0 < evidence["area_km2"] < cfg.minimum_area_km2
+
+
+def test_sub_area_successor_requires_observable_motion_envelope():
+    cfg = StormConfig(minimum_area_km2=9, maximum_speed_ms=1)
+    a = frame(1, [(4, 4), (4, 5)])
+    unavailable = frame(2, [(4, 4)])
+    unavailable.reflectivity.values[3, 4] = np.nan
+    node, = track_echoes([a, unavailable], cfg)
+    assert node["end_event"] == "boundary_exit_or_coverage_loss_candidate"
+    assert "sub_area_successors" not in node
+    clear = frame(2, [(1, 1)])
+    node, = track_echoes([a, clear], cfg)
+    assert node["end_event"] == "dissipation_candidate"
+    assert "sub_area_successors" not in node
