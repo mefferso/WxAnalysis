@@ -50,6 +50,8 @@ def args_parser():
     parser.add_argument("--point", action="append", default=[], metavar="NAME,LAT,LON,ELEV_M")
     parser.add_argument("--download-mib", type=int, default=2500)
     parser.add_argument("--inventory-only", action="store_true")
+    parser.add_argument("--verification-mask", action="store_true",
+                        help="Include the native LAND field for METAR representativeness")
     return parser
 
 
@@ -78,6 +80,8 @@ def main():
         registry = load(args.config, "parameters")
         if args.parameters:
             package["parameters"] = list(dict.fromkeys(name.strip() for name in args.parameters.split(",")))
+        if args.verification_mask and "refs" not in names and "land_mask" not in package["parameters"]:
+            package["parameters"].append("land_mask")
         if args.pressure_levels:
             package["pressure_hpa"] = sorted(set(map(int, args.pressure_levels.split(","))))
         if not set(package["parameters"]) <= registry.keys() or any(

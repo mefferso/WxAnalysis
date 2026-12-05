@@ -28,6 +28,7 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
                "model_terrain_m", "value", "qc"]
     columns += [key for key in ("station", "product", "source", "interval_start", "interval_end",
                                  "grib_mnemonic", "step_type", "precipitation_component",
+                                 "native_grid_id", "sample_land_mask_grid_id",
                                  "ensemble_statistic", "ensemble_product_family", "ensemble_label", "ensemble_member_count",
                                  "grib_productDefinitionTemplateNumber", "grib_typeOfGeneratingProcess",
                                  "grib_generatingProcessIdentifier", "grib_derivedForecast", "threshold",

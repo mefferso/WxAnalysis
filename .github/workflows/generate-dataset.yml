@@ -90,6 +90,7 @@ jobs:
           WX_INIT: ${{ inputs.initialization }}
           WX_VERTICAL: ${{ inputs.vertical }}
           WX_INVENTORY: ${{ inputs.inventory_only }}
+          WX_VERIFY_METAR: ${{ inputs.verify_metar }}
           WX_BUDGET: ${{ inputs.download_mib }}
         shell: bash
         run: |
@@ -131,6 +132,7 @@ jobs:
             args+=(--init "$WX_INIT")
           fi
           if [[ "$WX_INVENTORY" == true ]]; then args+=(--inventory-only); fi
+          if [[ "$WX_VERIFY_METAR" == true || "$WX_CASE" == deterministic ]]; then args+=(--verification-mask); fi
           result=0
           wxanalysis "${args[@]}" "${extra[@]}" || result=$?
           if [[ -f output/manifest.json ]]; then

@@ -45,6 +45,9 @@ Warm discovery still avoids repeat index search I/O. Ingestion intentionally
 adds one origin index GET and one object probe per product when necessary.
 Use `WXANALYSIS_CACHE_DIR` with an exact valid-time discovery command and compare
 the manifest timings plus the source digests and point values across runs.
+In one NOAA HRRR/RAP/RRFS replay, discovery took 27.7 s cold and 7.6 s warm.
+Both sets of six products independently confirmed their GRIB range identity.
+Point values and sample coordinates agreed exactly.
 
 ## Matched environmental levels
 
@@ -61,3 +64,12 @@ versus 285 K at RAP 850 hPa in a common 63-cell sample. The same-level case
 remains 293 K in both models. The 925-versus-850 hPa call now fails before
 producing a matched mean. Run `python -m pytest -q tests/test_operational_integrity.py`
 to reproduce the exact-cycle, inventory/object revision and vertical tests.
+
+The real HRRR 04Z and RRFS 03Z December 5 case at 06Z retained 2,278 common
+quiet lattice points at 925 hPa, with temperatures of 292.125 K and 292.824 K.
+Holding HRRR at 925 hPa and selecting RRFS 850 hPa triggered the vertical veto.
+To reproduce, ingest common 05Z/06Z valid times with
+`--parameters reflectivity,qpf,temperature --pressure-levels 850,925
+--vertical pressure --domain=-92,29,-89,32`. Use the HRRR grid and RRFS
+surface products for history and the pressure grids for temperature.
+Use bounds −91.8,29.5,−89.4,31, spacing 4 km and buffer 2 km.

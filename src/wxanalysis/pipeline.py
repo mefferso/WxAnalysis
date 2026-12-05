@@ -187,7 +187,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                                                     "interval_start": (cycle + timedelta(hours=start)).isoformat(),
                                                     "interval_end": valid.isoformat()})
                     metadata = {
-                        "parameter": name, "units": units, "vertical_type": kind, **ensemble, **accumulation,
+                        "parameter": name, "units": units, "vertical_type": kind,
+                        "native_grid_id": current_signature, **ensemble, **accumulation,
                         "grib_mnemonic": record.mnemonic, "grib_level": record.level,
                         "step_type": get(handle, "stepType"),
                         "vertical_level": level, "interval_start_hour": start,
@@ -396,11 +397,13 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
         table = pd.DataFrame(rows)
         point_keys = ["model", "initialization", "lead_hour", "station", "sample_lat", "sample_lon"]
         terrain = table[table.parameter.eq("terrain")].set_index(point_keys).value
-        land = table[table.parameter.eq("land_mask")].set_index(point_keys).value
+        land_keys = [*point_keys, "native_grid_id"]
+        land = table[table.parameter.eq("land_mask")].set_index(land_keys).value
         assert terrain.index.is_unique and land.index.is_unique
         target_index = pd.MultiIndex.from_frame(table[point_keys])
         table["model_terrain_m"] = terrain.reindex(target_index).to_numpy()
-        table["sample_land_mask"] = land.reindex(target_index).to_numpy()
+        table["sample_land_mask"] = land.reindex(pd.MultiIndex.from_frame(table[land_keys])).to_numpy()
+        table["sample_land_mask_grid_id"] = table.native_grid_id.where(table.sample_land_mask.notna())
         point_started = perf_counter()
         if table.parameter.isin(ALL_ACCUMULATIONS).any():
             table, audit = point_integrity(table, detail=True)
