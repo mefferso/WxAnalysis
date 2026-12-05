@@ -190,7 +190,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
 def run(root, plan, bounds, stations, package, registry, budget, inventory_only, event):
     root.mkdir(parents=True, exist_ok=False)
     (root / "grids").mkdir()
-    reports, rows, extrema = [], [], []
+    reports, rows, extrema, limitations = [], [], [], []
     remaining = [budget]
     output_bytes = 0
     interrupted = False
@@ -199,8 +199,17 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
             if product == "surface" and product not in spec:
                 continue
             names = list(package["parameters"])
-            if lead == 0 and "qpf" in names:
-                names.remove("qpf")
+            unsupported = set(spec.get("unavailable_parameters", []))
+            if lead == 0:
+                unsupported.add("qpf")
+            if product == "grid":
+                for name in sorted(unsupported.intersection(names)):
+                    limitations.append({
+                        "model": model, "initialization": cycle.isoformat(), "lead_hour": lead,
+                        "parameter": name, "reason": ("no analysis-hour accumulation" if name == "qpf"
+                                                        else "field absent from configured model product"),
+                    })
+            names = [name for name in names if name not in unsupported]
             native_land = spec.get("land_mask_in_native") and "land_mask" in names
             if native_land:
                 names.remove("land_mask")
@@ -273,6 +282,6 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
         "selected_bytes": (sum(entry.get("selected_bytes", 0) for entry in reports)
                            if inventory_only else budget - remaining[0]),
         "interrupted": interrupted, "point_rows": len(rows),
-        "planned_samples": len(plan), "products": reports,
+        "planned_samples": len(plan), "products": reports, "parameter_limitations": limitations,
     }
     return manifest

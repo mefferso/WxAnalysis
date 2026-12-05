@@ -1,8 +1,5 @@
 name: Generate event dataset
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/generate-dataset.yml']
   workflow_dispatch:
     inputs:
       event:
@@ -51,8 +48,6 @@ permissions:
 
 jobs:
   build:
-    # Run the real-data smoke case once when the initial implementation lands.
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.before == '2b8f8a0d2183d766f7ae14e0e77854a141c2d115' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -81,17 +76,6 @@ jobs:
           WX_BUDGET: ${{ inputs.download_mib }}
         shell: bash
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            WX_EVENT='December 6 Gulf Coast validation'
-            WX_PACKAGE=smoke
-            WX_DOMAIN=local
-            WX_MODELS=hrrr,rap,rrfs
-            WX_CYCLES=1
-            WX_LEADS=2026-12-06T06:00Z
-            WX_INIT='hrrr=2026-12-05T00:00Z rap=2026-12-04T21:00Z rrfs=2026-12-05T00:00Z'
-            WX_VERTICAL=selected
-            WX_BUDGET=512
-          fi
           args=(--event "$WX_EVENT" --package "$WX_PACKAGE" --domain "$WX_DOMAIN"
                 --models "$WX_MODELS" --cycles "$WX_CYCLES"
                 --vertical "$WX_VERTICAL" --download-mib "$WX_BUDGET")

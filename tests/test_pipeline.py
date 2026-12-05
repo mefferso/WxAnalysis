@@ -102,3 +102,18 @@ def test_init_requires_hour_and_explicit_timezone():
         parse_utc("2026-12-05T00:00")
     with pytest.raises(ValueError, match="whole UTC hour"):
         parse_utc("2026-12-05T00:01Z")
+
+
+def test_dewpoint_depression_uses_same_grid_point_and_preserves_missing():
+    from wxanalysis.analysis import dewpoint_depression
+
+    context = {"model": "rap", "initialization": "00Z", "valid_time": "06Z", "station": "KBTR",
+               "sample_lat": 30.5, "sample_lon": -91.2, "units": "K"}
+    records = pd.DataFrame([
+        dict(context, parameter="temperature_2m", value=295),
+        dict(context, parameter="dewpoint_2m", value=291),
+        dict(context, station="KMSY", parameter="temperature_2m", value=295),
+    ])
+    result = dewpoint_depression(records).set_index("station")
+    assert result.loc["KBTR", "dewpoint_depression_k"] == 4
+    assert pd.isna(result.loc["KMSY", "dewpoint_depression_k"])

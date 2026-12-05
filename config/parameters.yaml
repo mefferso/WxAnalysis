@@ -9,6 +9,7 @@ precipitable_water: [PWAT, entire atmosphere \(considered as a single layer\)|en
 reflectivity: [REFC, entire atmosphere|entire atmosphere \(considered as a single layer\), [0, 16, 196, 0, 16, 5]]
 qpf: [APCP, surface, [0, 1, 8]]
 temperature: [TMP, pressure, [0, 0, 0]]
+relative_humidity: [RH, pressure, [0, 1, 1]]
 specific_humidity: [SPFH, pressure, [0, 1, 0]]
 height: [HGT, pressure, [0, 3, 5]]
 u: [UGRD, pressure, [0, 2, 2]]

@@ -69,7 +69,7 @@ class Grid:
         if get(handle, "bitmapPresent", 0):
             bitmap = ec.codes_get_array(handle, "bitmap").reshape(self.shape)
             array = np.where(bitmap, array, np.nan)
-        return np.where(self.inside, array[self.ys, self.xs], np.nan).astype("float32")
+        return np.where(self.inside, array[self.ys, self.xs], np.nan)
 
     def stations(self, stations, bounds):
         geod = Geod(ellps="WGS84")

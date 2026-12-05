@@ -116,7 +116,7 @@ def main():
                 plan.append((model, spec, cycle, lead))
     manifest = run(args.output, plan, bounds, stations, package, registry, args.download_mib * 1024**2,
                    args.inventory_only, args.event)
-    manifest.update(discovery=discovery, unavailable_leads=unavailable, requested_leads=leads,
+    manifest.update(discovery=discovery, unavailable_leads=unavailable, requested_leads=[] if valids else leads,
                     package_name=args.package, requested_valid_times=[item.isoformat() for item in valids])
     if manifest["status"] == "complete" and any(
         len(entry["cycles"]) < entry["requested_cycle_count"] for entry in discovery.values()
