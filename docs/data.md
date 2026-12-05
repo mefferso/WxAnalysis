@@ -10,7 +10,7 @@ NOAA inventories and announcements include [HRRR products](https://www.nco.ncep.
 
 The source makes exact HTTP range requests using the offset in the NOAA index. GRIB submessages that share an offset are decoded together. ecCodes validates WMO parameter identity, level, initialization, valid time and accumulation windows before accepting data. The grid bounding box is cropped to the smallest covering rectangle with values outside the requested box masked. Points use nearest in-domain cell centers by WGS84 distance. Always inspect the exported sample distance, land mask and terrain for coastal interpretation. Configured elevations are approximate site metadata.
 
-The package reports missing fields per product and level. A failed or missing requested GRIB product normally prevents publishing. Horizon exclusions and known optional omissions have separate statuses. Analysis-hour QPF is omitted because it has no forecast accumulation interval. The RRFS products used here have no native profiles. No parcel or storm-motion proxy is exported.
+The package reports missing fields per product and level. A failed or missing requested GRIB product normally prevents publishing. Horizon exclusions and known optional omissions have separate statuses. Analysis-hour QPF is omitted because it has no forecast accumulation interval. The RAP pressure product provides relative humidity and omits specific humidity. RAP native specific humidity is available as a profile. The RRFS products used here have no native profiles. No parcel or storm-motion proxy is exported.
 
 ## Files and metadata
 
@@ -36,3 +36,7 @@ with open_grid("output/dec06", "hrrr", "2026-12-05T00:00Z", 30) as grid:
 ```
 
 Select only the needed file, forecast lead and variable. The first-threshold utility returns the first *sampled* exceedance. It does not estimate the true onset between leads. The comparison utility aligns valid time, station, vertical coordinate, units and duration, rejects native-level comparisons across models, and rejects grid-relative wind components. General gradient, regridding and parcel diagnostics, observational ingestion, broader model support and dedicated APIs remain future work.
+
+## Hosted validation
+
+[GitHub Actions run 47477756443](https://github.com/mefferso/WxAnalysis/actions/runs/47477756443) ran the December 6 smoke test on the 06Z valid time. It published four NetCDF files and 966 point/profile rows from 52.9 MiB of selected GRIB. HRRR and RRFS initialized December 5 at 00Z (F030), and RAP initialized December 4 at 21Z (F033). The artifact contents were downloaded through the GitHub connector, checked against GitHub's ZIP SHA-256 and reopened in Python. The GitHub connector also read the public pointer and station CSV. This was a one-time verification on the initial merge. The trigger was removed after the run.

@@ -31,7 +31,7 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", station):
             raise ValueError(f"Invalid station identifier in exported data: {station}")
         selected = rows[rows.parameter.isin(["temperature_2m", "dewpoint_2m", "reflectivity", "qpf",
-                                             "temperature", "specific_humidity", "native_temperature",
+                                             "temperature", "relative_humidity", "specific_humidity", "native_temperature",
                                              "native_pressure", "native_specific_humidity"])]
         selected = selected.sort_values(["valid_time", "model", "initialization", "parameter"])
         path = folder / f"{station}.csv"
@@ -51,7 +51,7 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
     manifest["artifact"] = {
         "name": artifact_name, "id": int(artifact), "run_id": int(run_id), "url": dataset_url,
         "retention_days": retention, "download": f"gh run download {run_id} -R {repository} -n {artifact_name}",
-        "size_bytes": sum(path.stat().st_size for path in output.rglob("*") if path.is_file()),
+        "uncompressed_size_bytes": sum(path.stat().st_size for path in output.rglob("*") if path.is_file()),
     }
     manifest["point_csvs"] = files
     manifest["point_csv_limit"] = "Temporally sampled and capped at 1,400 rows per station"
@@ -63,6 +63,11 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
         "bounds_west_south_east_north": manifest["bounds_west_south_east_north"],
         "package": manifest["package_name"], "models": manifest["discovery"],
         "requested_leads": manifest["requested_leads"],
+        "requested_valid_times": manifest["requested_valid_times"],
+        "processed_leads": {
+            model: sorted({p["lead_hour"] for p in products if p["model"] == model and p.get("grid_file")})
+            for model in manifest["discovery"]
+        },
         "valid_time_range": [min(p["valid_time"] for p in products), max(p["valid_time"] for p in products)],
         "unavailable_leads": manifest["unavailable_leads"],
         "manifest": "published/latest/manifest.json", "artifact": manifest["artifact"],

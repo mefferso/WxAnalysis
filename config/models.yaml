@@ -14,6 +14,7 @@ rap:
   resolution_km: 13
   grid: https://noaa-rap-pds.s3.amazonaws.com/rap.{date}/rap.t{cycle}z.awp130pgrbf{lead:02d}.grib2
   land_mask_in_native: true
+  unavailable_parameters: [specific_humidity]
   native: https://noaa-rap-pds.s3.amazonaws.com/rap.{date}/rap.t{cycle}z.awp130bgrbf{lead:02d}.grib2
 rrfs:
   interval: 1
