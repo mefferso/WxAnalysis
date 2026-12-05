@@ -1,0 +1,152 @@
+name: Generate event dataset
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/generate-dataset.yml']
+  workflow_dispatch:
+    inputs:
+      event:
+        description: Event name
+        default: Gulf Coast forecast
+      package:
+        description: Parameter package
+        type: choice
+        options: [general, smoke]
+        default: general
+      domain:
+        description: regional, local, or west,south,east,north
+        default: regional
+      models:
+        description: Comma-separated model names
+        default: hrrr,rap,rrfs
+      cycles:
+        description: Recent cycles per model
+        type: number
+        default: 1
+      leads:
+        description: Comma-separated forecast leads or UTC valid timestamps with exact cycles
+        default: '0,3,6'
+      initialization:
+        description: UTC discovery anchor or space-separated MODEL=ISO_TIMESTAMP exact cycles
+      vertical:
+        description: Vertical detail
+        type: choice
+        options: [pressure, selected]
+        default: selected
+      inventory_only:
+        description: Check field availability and estimate selected bytes
+        type: boolean
+        default: false
+      download_mib:
+        description: Maximum selected GRIB MiB
+        type: number
+        default: 2500
+
+concurrency:
+  group: wxanalysis-event
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Run the real-data smoke case once when the initial implementation lands.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.before == '2b8f8a0d2183d766f7ae14e0e77854a141c2d115' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      ARTIFACT_RETENTION: '14'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install .
+      - name: Collect and validate data
+        id: collect
+        env:
+          WX_EVENT: ${{ inputs.event }}
+          WX_PACKAGE: ${{ inputs.package }}
+          WX_DOMAIN: ${{ inputs.domain }}
+          WX_MODELS: ${{ inputs.models }}
+          WX_CYCLES: ${{ inputs.cycles }}
+          WX_LEADS: ${{ inputs.leads }}
+          WX_INIT: ${{ inputs.initialization }}
+          WX_VERTICAL: ${{ inputs.vertical }}
+          WX_INVENTORY: ${{ inputs.inventory_only }}
+          WX_BUDGET: ${{ inputs.download_mib }}
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            WX_EVENT='December 6 Gulf Coast validation'
+            WX_PACKAGE=smoke
+            WX_DOMAIN=local
+            WX_MODELS=hrrr,rap,rrfs
+            WX_CYCLES=1
+            WX_LEADS=2026-12-06T06:00Z
+            WX_INIT='hrrr=2026-12-05T00:00Z rap=2026-12-04T21:00Z rrfs=2026-12-05T00:00Z'
+            WX_VERTICAL=selected
+            WX_BUDGET=512
+          fi
+          args=(--event "$WX_EVENT" --package "$WX_PACKAGE" --domain "$WX_DOMAIN"
+                --models "$WX_MODELS" --cycles "$WX_CYCLES"
+                --vertical "$WX_VERTICAL" --download-mib "$WX_BUDGET")
+          if [[ "$WX_LEADS" == *T* ]]; then
+            args+=(--valid "$WX_LEADS")
+          else
+            args+=(--leads "$WX_LEADS")
+          fi
+          if [[ "$WX_INIT" == *=* ]]; then
+            read -r -a exact <<< "$WX_INIT"
+            for pair in "${exact[@]}"; do args+=(--exact "$pair"); done
+          elif [[ -n "$WX_INIT" ]]; then
+            args+=(--init "$WX_INIT")
+          fi
+          if [[ "$WX_INVENTORY" == true ]]; then args+=(--inventory-only); fi
+          result=0
+          wxanalysis "${args[@]}" || result=$?
+          if [[ -f output/manifest.json ]]; then
+            python - <<'PY'
+          import json
+          import os
+
+          with open("output/manifest.json") as stream:
+              manifest = json.load(stream)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+              stream.write(f"status={manifest['status']}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
+              stream.write(f"## WxAnalysis dataset — {manifest['status']}\n\n")
+              stream.write(f"- {manifest['point_rows']:,} point rows\n")
+              stream.write(f"- {manifest['selected_bytes'] / 1024**2:.1f} MiB selected GRIB\n")
+              stream.write(f"- {len(manifest['products'])} product reports\n")
+              stream.write("- See manifest.json for timing, field-level QC, and availability.\n")
+          PY
+          fi
+          exit "$result"
+      - name: Upload event artifact
+        id: artifact
+        if: ${{ !cancelled() && steps.collect.outputs.status != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wxanalysis-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output/
+          if-no-files-found: error
+          retention-days: ${{ env.ARTIFACT_RETENTION }}
+          compression-level: 1
+      - name: Publish validated dataset pointer and point data
+        if: ${{ steps.collect.outputs.status == 'complete' && github.ref == 'refs/heads/main' }}
+        env:
+          ARTIFACT_ID: ${{ steps.artifact.outputs.artifact-id }}
+        run: |
+          git fetch origin main
+          git switch --detach origin/main
+          python -m wxanalysis.publish output published "$ARTIFACT_ID" "$ARTIFACT_RETENTION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add published/
+          git commit -m "Publish validated WxAnalysis dataset ${GITHUB_RUN_ID}"
+          git push origin HEAD:main

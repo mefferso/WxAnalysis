@@ -1,0 +1,151 @@
+"""Decode indexed messages and subset native grids without regridding."""
+
+from dataclasses import dataclass
+from datetime import datetime
+import re
+
+import eccodes as ec
+import numpy as np
+import xarray as xr
+from pyproj import CRS, Geod
+
+
+def get(handle, key, default=None):
+    try:
+        return ec.codes_get(handle, key)
+    except ec.KeyValueNotFoundError:
+        return default
+
+
+@dataclass
+class Grid:
+    latitude: np.ndarray
+    longitude: np.ndarray
+    inside: np.ndarray
+    ys: slice
+    xs: slice
+    shape: tuple
+    projection: dict
+
+    @classmethod
+    def from_grib(cls, handle, bounds):
+        if get(handle, "jPointsAreConsecutive", 0) or get(handle, "alternativeRowScanning", 0):
+            raise ValueError("Unsupported GRIB scanning layout")
+        shape = get(handle, "Ny"), get(handle, "Nx")
+        latitude = ec.codes_get_array(handle, "latitudes").reshape(shape)
+        longitude = (ec.codes_get_array(handle, "longitudes").reshape(shape) + 180) % 360 - 180
+        west, south, east, north = bounds
+        mask = (latitude >= south) & (latitude <= north) & (longitude >= west) & (longitude <= east)
+        rows, columns = np.where(mask)
+        if not rows.size:
+            raise ValueError("No model grid cells found inside the requested bounds")
+        ys, xs = slice(rows.min(), rows.max() + 1), slice(columns.min(), columns.max() + 1)
+        projection = {"grib_grid_type": get(handle, "gridType", "unknown")}
+        proj = get(handle, "projTargetString")
+        if proj:
+            projection.update(CRS.from_user_input(proj).to_cf())
+        for key in ("LaDInDegrees", "LoVInDegrees", "Latin1InDegrees", "Latin2InDegrees",
+                    "DxInMetres", "DyInMetres", "shapeOfTheEarth", "radius"):
+            value = get(handle, key)
+            if value is not None:
+                projection["grib_" + key] = value
+        if projection["grib_grid_type"] == "lambert" and "grid_mapping_name" not in projection:
+            latitude_origin = projection.get("grib_LaDInDegrees")
+            longitude_origin = projection.get("grib_LoVInDegrees")
+            radius = projection.get("grib_radius")
+            if None not in (latitude_origin, longitude_origin, radius):
+                projection.update(
+                    grid_mapping_name="lambert_conformal_conic",
+                    latitude_of_projection_origin=latitude_origin,
+                    longitude_of_central_meridian=(longitude_origin + 180) % 360 - 180,
+                    standard_parallel=[projection["grib_Latin1InDegrees"], projection["grib_Latin2InDegrees"]],
+                    earth_radius=radius,
+                    false_easting=0.0, false_northing=0.0,
+                )
+        return cls(latitude[ys, xs], longitude[ys, xs], mask[ys, xs], ys, xs, shape, projection)
+
+    def extract(self, handle):
+        array = ec.codes_get_values(handle).reshape(self.shape)
+        if get(handle, "bitmapPresent", 0):
+            bitmap = ec.codes_get_array(handle, "bitmap").reshape(self.shape)
+            array = np.where(bitmap, array, np.nan)
+        return np.where(self.inside, array[self.ys, self.xs], np.nan).astype("float32")
+
+    def stations(self, stations, bounds):
+        geod = Geod(ellps="WGS84")
+        west, south, east, north = bounds
+        for name, (lat, lon, elevation) in stations.items():
+            if not (south <= lat <= north and west <= lon <= east):
+                continue
+            _, _, distances = geod.inv(np.full(self.longitude.shape, lon),
+                                       np.full(self.latitude.shape, lat), self.longitude, self.latitude)
+            row, col = np.unravel_index(np.argmin(np.where(self.inside, distances, np.inf)), distances.shape)
+            yield (int(row), int(col)), {
+                "station": name, "requested_lat": lat, "requested_lon": lon,
+                "station_elevation_m": elevation, "sample_lat": self.latitude[row, col],
+                "sample_lon": self.longitude[row, col], "sampling": "nearest_in_domain",
+                "sample_distance_m": distances[row, col],
+            }
+
+    def dataset(self):
+        dataset = xr.Dataset(
+            coords={
+                "latitude": (("y", "x"), self.latitude, {"standard_name": "latitude", "units": "degrees_north"}),
+                "longitude": (("y", "x"), self.longitude, {"standard_name": "longitude", "units": "degrees_east"}),
+                "x": np.arange(self.xs.start, self.xs.stop),
+                "y": np.arange(self.ys.start, self.ys.stop),
+            }
+        )
+        dataset["crs"] = xr.DataArray(0, attrs=self.projection)
+        return dataset
+
+
+def identity(handle, record, codes, cycle, lead):
+    actual = tuple(get(handle, key) for key in ("discipline", "parameterCategory", "parameterNumber"))
+    allowed = list(zip(codes[::3], codes[1::3], codes[2::3], strict=True))
+    if actual not in allowed:
+        raise ValueError(f"{record.mnemonic} encoded as {actual}, expected {allowed}")
+    if (get(handle, "dataDate"), get(handle, "dataTime")) != (
+        int(cycle.strftime("%Y%m%d")), cycle.hour * 100,
+    ):
+        raise ValueError("GRIB initialization differs from requested cycle")
+    valid = datetime.strptime(f"{get(handle, 'validityDate')}{get(handle, 'validityTime'):04d}", "%Y%m%d%H%M")
+    if (valid - cycle.replace(tzinfo=None)).total_seconds() != lead * 3600:
+        raise ValueError("GRIB valid time differs from requested lead")
+    kind = get(handle, "typeOfLevel")
+    level = get(handle, "level")
+    match = re.fullmatch(r"(\d+) (mb|hybrid level|m above ground)", record.level)
+    if match:
+        expected = {"mb": "isobaricInhPa", "hybrid level": "hybrid", "m above ground": "heightAboveGround"}
+        if (kind, level) != (expected[match[2]], int(match[1])):
+            raise ValueError(f"Unexpected GRIB level {kind}/{level} for {record.level}")
+    elif record.level == "surface" and kind != "surface":
+        raise ValueError(f"Expected surface, got {kind}")
+    elif record.level.startswith("entire atmosphere") and kind not in {"atmosphere", "atmosphereSingleLayer",
+                                                                         "entireAtmosphere"}:
+        raise ValueError(f"Expected entire atmosphere, got {kind}")
+    interval = re.fullmatch(r"(\d+)-(\d+) hour acc fcst", record.period)
+    if interval:
+        if (get(handle, "stepType"), get(handle, "startStep"), get(handle, "endStep")) != (
+            "accum", int(interval[1]), int(interval[2]),
+        ):
+            raise ValueError(f"GRIB accumulation differs from {record.period}")
+    return kind, level, int(interval[1]) if interval else lead
+
+
+def fields(path, records):
+    """Pair submessages in order, including RAP's co-packed U and V."""
+    ec.codes_grib_multi_support_on()
+    with path.open("rb") as stream:
+        for record in records:
+            handle = ec.codes_grib_new_from_file(stream)
+            if handle is None:
+                raise ValueError("Inventory has more submessages than GRIB")
+            try:
+                yield record, handle
+            finally:
+                ec.codes_release(handle)
+        extra = ec.codes_grib_new_from_file(stream)
+        if extra is not None:
+            ec.codes_release(extra)
+            raise ValueError("GRIB has more submessages than inventory")

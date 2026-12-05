@@ -1,0 +1,86 @@
+"""Prepare the bounded GitHub-readable payload for an artifact-backed run."""
+
+import argparse
+from pathlib import Path
+import json
+import os
+import re
+
+import pandas as pd
+
+from .pipeline import dump
+
+
+def publish(output, destination, artifact, run_id, run_attempt, repository, server, retention):
+    manifest = json.loads((output / "manifest.json").read_text())
+    if manifest["status"] != "complete":
+        raise ValueError("Publication requires a complete dataset")
+    artifact_name = f"wxanalysis-{run_id}-{run_attempt}"
+    points = pd.read_csv(output / "points.csv", keep_default_na=False)
+    columns = ["model", "initialization", "lead_hour", "valid_time", "parameter", "units",
+               "vertical_type", "vertical_level", "interval_start_hour", "wind_orientation",
+               "sample_lat", "sample_lon", "sample_distance_m", "sample_land_mask",
+               "model_terrain_m", "value", "qc"]
+    folder = destination / "latest"
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.csv"):
+        old.unlink()
+    files = {}
+    dataset_url = f"{server}/{repository}/actions/runs/{run_id}/artifacts/{artifact}"
+    for station, rows in points.groupby("station"):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", station):
+            raise ValueError(f"Invalid station identifier in exported data: {station}")
+        selected = rows[rows.parameter.isin(["temperature_2m", "dewpoint_2m", "reflectivity", "qpf",
+                                             "temperature", "specific_humidity", "native_temperature",
+                                             "native_pressure", "native_specific_humidity"])]
+        selected = selected.sort_values(["valid_time", "model", "initialization", "parameter"])
+        path = folder / f"{station}.csv"
+        if len(selected) > 1400:
+            # Keep complete groups at sampled valid times and expose the reduced time coverage.
+            for stride in (2, 4, 8, 16, 32, 64):
+                dates = sorted(selected.valid_time.unique())
+                sample = selected[selected.valid_time.isin(dates[::stride])]
+                if len(sample) <= 1400:
+                    selected = sample
+                    break
+        selected = selected.head(1400)
+        selected[columns].to_csv(path, index=False)
+        files[station] = {"path": path.relative_to(destination.parent).as_posix(),
+                          "rows": len(selected), "available_rows": len(rows),
+                          "truncated": len(selected) < len(rows)}
+    manifest["artifact"] = {
+        "name": artifact_name, "id": int(artifact), "run_id": int(run_id), "url": dataset_url,
+        "retention_days": retention, "download": f"gh run download {run_id} -R {repository} -n {artifact_name}",
+        "size_bytes": sum(path.stat().st_size for path in output.rglob("*") if path.is_file()),
+    }
+    manifest["point_csvs"] = files
+    manifest["point_csv_limit"] = "Temporally sampled and capped at 1,400 rows per station"
+    dump(folder / "manifest.json", manifest)
+    products = manifest["products"]
+    dump(destination / "latest.json", {
+        "schema_version": manifest["schema_version"], "event": manifest["event"],
+        "created_at": manifest["created_at"], "status": manifest["status"],
+        "bounds_west_south_east_north": manifest["bounds_west_south_east_north"],
+        "package": manifest["package_name"], "models": manifest["discovery"],
+        "requested_leads": manifest["requested_leads"],
+        "valid_time_range": [min(p["valid_time"] for p in products), max(p["valid_time"] for p in products)],
+        "unavailable_leads": manifest["unavailable_leads"],
+        "manifest": "published/latest/manifest.json", "artifact": manifest["artifact"],
+        "point_csvs": files,
+    })
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("artifact")
+    parser.add_argument("retention", type=int)
+    args = parser.parse_args()
+    publish(args.output, args.destination, args.artifact, os.environ["GITHUB_RUN_ID"],
+            os.environ["GITHUB_RUN_ATTEMPT"], os.environ["GITHUB_REPOSITORY"],
+            os.environ["GITHUB_SERVER_URL"], args.retention)
+
+
+if __name__ == "__main__":
+    main()

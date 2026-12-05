@@ -1,0 +1,8 @@
+general:
+  parameters: [temperature_2m, dewpoint_2m, u_10m, v_10m, terrain, land_mask, precipitable_water, reflectivity, qpf, temperature, specific_humidity, height, u, v]
+  pressure_hpa: [500, 700, 850, 925]
+  native_levels: [1, 5, 10, 15, 20]
+smoke:
+  parameters: [temperature_2m, dewpoint_2m, terrain, land_mask, reflectivity, temperature, u, v]
+  pressure_hpa: [850, 925]
+  native_levels: [1, 5, 10]
