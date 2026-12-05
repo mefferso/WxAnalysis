@@ -7,7 +7,8 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from .precipitation import ACCUMULATIONS, point_intervals
+from .precip_qc import ALL_ACCUMULATIONS, BLOCKED, usable_grid
+from .precipitation import point_integrity, point_intervals
 
 
 def open_grid(root, model, initialization, lead, *, product="grid"):
@@ -22,18 +23,24 @@ def open_grid(root, model, initialization, lead, *, product="grid"):
     return xr.open_dataset(Path(root) / "grids" / f"{model}-{stamp}-f{lead:03d}{suffix}.nc")
 
 
-def points_at(table, station, *, parameter=None, native_profile=False):
+def points_at(table, station, *, parameter=None, native_profile=False, raw_precip=False):
     subset = table[table.station.eq(station)]
     if native_profile:
         subset = subset[subset.vertical_type.eq("hybrid")]
     if parameter is not None:
         subset = subset[subset.parameter.eq(parameter)]
+    if not raw_precip and subset.parameter.isin(ALL_ACCUMULATIONS).any():
+        subset, _ = point_integrity(subset)
+        subset.loc[subset.precipitation_qc.isin(BLOCKED), "value"] = np.nan
     return subset.sort_values(["valid_time", "initialization", "vertical_level"])
 
 
 def compare_points(table, parameter):
     """Align by station, valid time, level, units, and accumulation interval."""
     rows = table[table.parameter.eq(parameter) & table.value.notna()]
+    if parameter in ALL_ACCUMULATIONS:
+        rows, _ = point_integrity(rows)
+        rows = rows[~rows.precipitation_qc.isin(BLOCKED)]
     keys = ["station", "valid_time", "vertical_type", "vertical_level", "units"]
     rows = rows.assign(
         window_hours=rows.lead_hour - rows.interval_start_hour,
@@ -52,7 +59,7 @@ def first_threshold(table, parameter, threshold, *, duration_hours=None):
     """First sampled exceedance. For accumulation, specify window hours and inspect status."""
     rows = table[table.parameter.eq(parameter)]
     keys = ["model", "initialization", "station", "vertical_type", "vertical_level", "units"]
-    if parameter not in ACCUMULATIONS:
+    if parameter not in ALL_ACCUMULATIONS:
         if duration_hours is not None:
             raise ValueError("Window duration applies only to accumulations")
         return rows[rows.value.ge(threshold)].sort_values("valid_time").drop_duplicates(keys)
@@ -62,19 +69,26 @@ def first_threshold(table, parameter, threshold, *, duration_hours=None):
         raise ValueError("Accumulation threshold must be finite")
     if "product" in rows:
         keys.append("product")
+    rows, _ = point_integrity(rows)
     rows = point_intervals(rows)
     series = rows[keys].drop_duplicates()
     selected = rows[rows.window_hours.eq(duration_hours) & np.isfinite(rows.value) & rows.value.ge(0)]
     if selected.duplicated(keys + ["interval_end"]).any():
         raise ValueError("Duplicate samples for one accumulation window")
+    blocked = (selected[selected.precipitation_qc.isin(BLOCKED)].groupby(keys, dropna=False).size()
+               .rename("ambiguous_samples").reset_index())
+    selected = selected[~selected.precipitation_qc.isin(BLOCKED)]
     coverage = selected.groupby(keys, dropna=False).size().rename("covered_samples").reset_index()
     first = selected[selected.value.ge(threshold)].sort_values("interval_end").drop_duplicates(keys)
     result = series.merge(coverage, on=keys, how="left").merge(first, on=keys, how="left")
+    result = result.merge(blocked, on=keys, how="left")
+    result["ambiguous_samples"] = result.ambiguous_samples.fillna(0).astype(int)
     result["covered_samples"] = result.covered_samples.fillna(0).astype(int)
     result["window_hours"] = duration_hours
     result["threshold_status"] = np.select(
-        [result.value.notna(), result.covered_samples.gt(0)],
-        ["exceeded", "no_sampled_exceedance"], default="no_coverage",
+        [result.value.notna() & result.ambiguous_samples.gt(0), result.value.notna(),
+         result.ambiguous_samples.gt(0), result.covered_samples.gt(0)],
+        ["exceeded_with_ambiguous_coverage", "exceeded", "ambiguous_coverage", "no_sampled_exceedance"], default="no_coverage",
     )
     return result
 
@@ -104,10 +118,13 @@ def difference(left, right, variable):
     if a.attrs.get("wind_orientation", "") in {"grid_relative", "unknown"}:
         if a.attrs.get("wind_orientation") == "unknown" or not left.crs.identical(right.crs):
             raise ValueError("Wind orientations must agree")
-    if a.attrs.get("parameter") in ACCUMULATIONS or b.attrs.get("parameter") in ACCUMULATIONS:
+    if a.attrs.get("parameter") in ALL_ACCUMULATIONS or b.attrs.get("parameter") in ALL_ACCUMULATIONS:
         if any(not a.attrs.get(key) or a.attrs[key] != b.attrs.get(key)
                for key in ("parameter", "interval_start", "interval_end")):
             raise ValueError("Accumulation products or intervals differ")
+        if a.attrs.get("ensemble_statistic") or b.attrs.get("ensemble_statistic"):
+            raise ValueError("Ensemble accumulation difference requires verified compatible definitions")
+        a, b = a.where(usable_grid(a)), b.where(usable_grid(b))
     return (a - b).assign_attrs(units=a.attrs["units"], derived=1)
 
 

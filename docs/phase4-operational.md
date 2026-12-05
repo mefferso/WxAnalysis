@@ -102,9 +102,9 @@ wxanalysis --models refs --package refs --init 2026-12-05T12:00Z \
 
 The [NOAA operational RRFS/REFS archive](https://registry.opendata.aws/noaa-rrfs-ops/)
 provides the 00/06/12/18Z CONUS REFS ensemble products. The supported subset is
-NOAA's 1-h and 3-h weighted APCP mean, 2-m temperature spread, point probability
+NOAA's 1-h and 3-h `avrg` APCP mean–PMM blend, 2-m temperature spread, point probability
 of visibility below 400 m, and point probability of temperature below 273.15 K.
-The 3-h weighted mean is available only at leads divisible by three.
+The 3-h blend is available only at leads divisible by three.
 The supported forecast horizon is F001–F060. GRIB product definition, generating
 process, derived type, threshold identity, native window, exact valid time
 and value ranges are checked during decode. Native percent probabilities retain

@@ -12,7 +12,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from .diagnostics import NativeDiagnostics
-from .precipitation import WATER_UNITS
+from .precip_qc import WATER_UNITS, usable_grid
 from .provenance import physical_grid_id
 
 
@@ -327,7 +327,8 @@ def matched_quiet_environment(histories, environments, *, anchor, bounds, variab
             if not candidates:
                 return {"status": "missing_hourly_qpf", "model": model, "valid_time": time.isoformat(),
                         "common_area_km2": 0}
-            qpf = next(iter(candidates.values())).values
+            rain = next(iter(candidates.values()))
+            qpf = rain.where(usable_grid(rain)).values
             echoes = ds.reflectivity.values
             valid = np.isfinite(echoes) & np.isfinite(qpf) & (qpf >= 0)
             active = valid & ((echoes >= echo_dbz) | (qpf >= rain_mm))

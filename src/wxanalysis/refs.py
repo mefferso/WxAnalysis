@@ -1,6 +1,8 @@
 """Validate a selected subset of native operational NOAA REFS products."""
 
 from dataclasses import dataclass
+import re
+from urllib.parse import urlsplit
 
 import numpy as np
 
@@ -20,9 +22,9 @@ class EnsembleField:
 
 
 FIELDS = {
-    "refs_qpf_mean_1h": EnsembleField("ensemble_mean", "weighted_mean", 12, "kg m**-2", "wt ens mean",
+    "refs_qpf_mean_1h": EnsembleField("ensemble_mean", "mean_pmm_blend", 12, "kg m**-2", "wt ens mean",
                                      derived_forecast=1, accumulation_hours=1),
-    "refs_qpf_mean_3h": EnsembleField("ensemble_mean", "weighted_mean", 12, "kg m**-2", "wt ens mean",
+    "refs_qpf_mean_3h": EnsembleField("ensemble_mean", "mean_pmm_blend", 12, "kg m**-2", "wt ens mean",
                                      derived_forecast=1, accumulation_hours=3),
     "refs_temperature_2m_spread": EnsembleField("ensemble_spread", "spread", 2, "K", "ens spread",
                                                  derived_forecast=4),
@@ -33,8 +35,18 @@ FIELDS = {
 }
 
 
-def ensemble_metadata(handle, name, values):
+def ensemble_metadata(handle, name, values, *, source):
     field = FIELDS[name]
+    families = {"ensemble_mean": "avrg", "ensemble_probability": "prob", "ensemble_spread": "sprd"}
+    identity = re.search(r"/refs\.t\d{2}z\.([a-z]+)\.f\d+\.[^.]+\.grib2$", urlsplit(source).path)
+    if not identity or identity[1] != families[field.product]:
+        raise ValueError(f"Unexpected NOAA REFS product family for {name}")
+    family = identity[1]
+    metadata = {"ensemble_product_family": family, "ensemble_statistic": field.statistic}
+    for key in ("productDefinitionTemplateNumber", "typeOfGeneratingProcess", "generatingProcessIdentifier", "derivedForecast"):
+        value = get(handle, key)
+        if value is not None:
+            metadata[f"grib_{key}"] = value
     if (get(handle, "productDefinitionTemplateNumber") != field.template
             or get(handle, "generatingProcessIdentifier") != 136
             or get(handle, "units") != field.underlying_units):
@@ -45,11 +57,14 @@ def ensemble_metadata(handle, name, values):
                 or np.nanmin(values) < 0
                 or (field.accumulation_hours and get(handle, "typeOfGeneratingProcess") != 193)):
             raise ValueError("Unexpected REFS ensemble statistic or contributor count")
-        return field.underlying_units, {"ensemble_statistic": field.statistic, "ensemble_member_count": members}
+        metadata["ensemble_member_count"] = members
+        if family == "avrg":
+            metadata["ensemble_label"] = "NOAA REFS avrg (mean–PMM blend)"
+        return field.underlying_units, metadata
 
     if (get(handle, "probabilityType") != 0 or get(handle, "lowerLimit") != field.threshold
             or get(handle, "typeOfGeneratingProcess") != 4
             or np.nanmin(values) < 0 or np.nanmax(values) > 100):
         raise ValueError("Unexpected REFS point probability threshold, process or values")
-    return "%", {"ensemble_statistic": field.statistic, "threshold": field.threshold,
+    return "%", {**metadata, "threshold": field.threshold,
                  "threshold_operator": "<", "threshold_units": field.underlying_units}

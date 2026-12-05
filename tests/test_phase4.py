@@ -171,12 +171,13 @@ def test_refs_keeps_accumulations_and_probability_semantics_distinct(monkeypatch
     monkeypatch.setattr(refs, "get", lambda handle, key: handle.get(key))
     handle = {"productDefinitionTemplateNumber": 5, "generatingProcessIdentifier": 136, "units": "m",
               "probabilityType": 0, "lowerLimit": 400, "typeOfGeneratingProcess": 4}
-    units, meta = refs.ensemble_metadata(handle, "refs_visibility_below_400m", np.array([0, 100]))
+    origin = "https://example.org/refs.t12z.prob.f03.conus.grib2"
+    units, meta = refs.ensemble_metadata(handle, "refs_visibility_below_400m", np.array([0, 100]), source=origin)
     assert units == "%" and meta["threshold_units"] == "m"
     with pytest.raises(ValueError, match="point probability"):
-        refs.ensemble_metadata({**handle, "typeOfGeneratingProcess": 194}, "refs_visibility_below_400m", np.array([25]))
+        refs.ensemble_metadata({**handle, "typeOfGeneratingProcess": 194}, "refs_visibility_below_400m", np.array([25]), source=origin)
     with pytest.raises(ValueError, match="point probability"):
-        refs.ensemble_metadata(handle, "refs_visibility_below_400m", np.array([101]))
+        refs.ensemble_metadata(handle, "refs_visibility_below_400m", np.array([101]), source=origin)
 
 
 def test_valid_discovery_enforces_explicit_pressure_levels(monkeypatch):

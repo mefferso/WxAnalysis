@@ -28,8 +28,11 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
                "model_terrain_m", "value", "qc"]
     columns += [key for key in ("station", "product", "source", "interval_start", "interval_end",
                                  "grib_mnemonic", "step_type", "precipitation_component",
-                                 "ensemble_statistic", "ensemble_member_count", "threshold",
-                                 "threshold_operator", "threshold_units") if key in points]
+                                 "ensemble_statistic", "ensemble_product_family", "ensemble_label", "ensemble_member_count",
+                                 "grib_productDefinitionTemplateNumber", "grib_typeOfGeneratingProcess",
+                                 "grib_generatingProcessIdentifier", "grib_derivedForecast", "threshold",
+                                 "threshold_operator", "threshold_units", "grib_grid_id", "accumulation_source",
+                                 "grib_offset", "packing_error_mm", "precipitation_qc") if key in points]
     folder = destination / "latest"
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.csv"):
@@ -87,6 +90,7 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
         },
         "valid_time_range": [min(p["valid_time"] for p in products), max(p["valid_time"] for p in products)],
         "unavailable_leads": manifest["unavailable_leads"],
+        "precipitation_integrity": manifest.get("precipitation_integrity"),
         "manifest": "published/latest/manifest.json", "artifact": manifest["artifact"],
         "point_csvs": files,
     })

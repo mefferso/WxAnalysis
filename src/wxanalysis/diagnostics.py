@@ -8,7 +8,7 @@ import xarray as xr
 from metpy.units import units
 from pyproj import CRS, Proj, Transformer
 
-from .precipitation import ACCUMULATIONS
+from .precip_qc import ALL_ACCUMULATIONS, WATER_UNITS, usable_grid
 from .provenance import physical_grid_id
 
 
@@ -234,14 +234,17 @@ def precipitation_window_mean_rate(accumulation):
     """Water-equivalent average mm/h over the field's explicit GRIB window."""
     from datetime import datetime
 
-    if accumulation.attrs.get("parameter") not in ACCUMULATIONS:
-        raise ValueError("Expected a QPF accumulation")
+    if (accumulation.attrs.get("parameter") not in ALL_ACCUMULATIONS
+            or accumulation.attrs.get("units") not in WATER_UNITS):
+        raise ValueError("Expected a QPF accumulation in water-equivalent units")
+    if accumulation.attrs.get("ensemble_statistic"):
+        raise ValueError("A derived rate requires verified compatible accumulation definitions")
     start = datetime.fromisoformat(accumulation.attrs["interval_start"])
     end = datetime.fromisoformat(accumulation.attrs["interval_end"])
     hours = (end - start).total_seconds() / 3600
     if hours <= 0:
         raise ValueError("Expected a positive accumulation interval")
-    water = quantity(accumulation, "kg/m^2").magnitude
+    water = accumulation.where(usable_grid(accumulation))
     value = accumulation.copy(data=np.where(water >= 0, water / hours, np.nan))
     value.attrs.update(parameter="precipitation_window_mean_rate", units="mm/h", derived=1,
                        source_parameters=accumulation.attrs["parameter"], method="Water-equivalent accumulated mass divided by hours")

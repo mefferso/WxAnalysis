@@ -1,5 +1,6 @@
 """Build atomic per-product regional grids and point tables with provenance."""
 
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,7 +16,8 @@ import xarray as xr
 
 from . import __version__
 from .analysis import compare_points
-from .precipitation import ACCUMULATIONS, WATER_UNITS
+from .precip_qc import ALL_ACCUMULATIONS, grid_integrity, packing_uncertainty
+from .precipitation import ACCUMULATIONS, WATER_UNITS, point_integrity
 from .provenance import physical_grid_id
 from .refs import FIELDS as ENSEMBLE_FIELDS, ensemble_metadata
 from .grib import Grid, fields, get, identity
@@ -112,6 +114,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
     grid_fields = {}
     station_points = []
     collected = {}
+    accumulation_fields = []
     timing.update(range_wait=0.0, decode_and_sample=0.0, netcdf=0.0)
     with TemporaryDirectory(prefix="ranges-", dir=root) as folder:
         started = perf_counter()
@@ -127,7 +130,11 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                     true_name = f"{name}_{start:03d}_{lead:03d}" if name in ACCUMULATIONS else name
                     key = (true_name, kind, level)
                     if key in seen_fields:
-                        raise ValueError(f"Duplicate GRIB field and interval {key}")
+                        if name not in ALL_ACCUMULATIONS:
+                            raise ValueError(f"Duplicate GRIB field and interval {key}")
+                        true_name += f"_offset_{record.offset}"
+                        if true_name in grid_fields:
+                            raise ValueError(f"Duplicate GRIB location and interval {key}")
                     current_signature = grid_signature(handle)
                     if grid is None:
                         grid = Grid.from_grib(handle, bounds)
@@ -141,7 +148,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                     units = get(handle, "units", "unknown")
                     ensemble = {}
                     if name in ENSEMBLE_FIELDS:
-                        units, ensemble = ensemble_metadata(handle, name, values)
+                        units, ensemble = ensemble_metadata(handle, name, values, source=url)
                     if name == "pbl_height" and units == "unknown" and model == "rap":
                         units = "m"  # NCEP local HPBL code 0.3.196.
                     if name == "reflectivity" and units == "unknown":
@@ -157,12 +164,32 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                         wind = {0: "earth_relative", 1: "grid_relative"}.get(
                             get(handle, "uvRelativeToGrid"), "unknown"
                         )
+                    accumulation = {}
+                    if name in ALL_ACCUMULATIONS:
+                        encoding_keys = ("binaryScaleFactor", "decimalScaleFactor", "bitsPerValue",
+                                         "productDefinitionTemplateNumber", "typeOfStatisticalProcessing",
+                                         "typeOfTimeIncrement", "indicatorOfUnitForTimeRange", "lengthOfTimeRange",
+                                         "numberOfTimeRange", "typeOfGeneratingProcess", "generatingProcessIdentifier",
+                                         "packingType", "typeOfCompressionUsed", "indicatorOfUnitOfTimeRange")
+                        accumulation = {f"grib_{key}": get(handle, key) for key in encoding_keys
+                                        if get(handle, key) is not None}
+                        if accumulation.get("grib_typeOfStatisticalProcessing") != 1:
+                            raise ValueError("Expected statistical processing type 1 (accumulation)")
+                        packing = packing_uncertainty(*(accumulation[f"grib_{key}"] for key in encoding_keys[:3]),
+                                                      packing_type=accumulation["grib_packingType"])
+                        accumulation.update(precipitation_component="parameterized_convection"
+                                            if name == "convective_qpf" else "total",
+                                            packing_error_mm=packing, grib_offset=record.offset,
+                                            grib_grid_id=current_signature, accumulation_source=spec[product])
+                        accumulation_fields.append({**accumulation, **ensemble, "source": url,
+                                                    "parameter": name, "variable": true_name, "units": units,
+                                                    "interval_start_hour": start, "interval_end_hour": lead,
+                                                    "interval_start": (cycle + timedelta(hours=start)).isoformat(),
+                                                    "interval_end": valid.isoformat()})
                     metadata = {
-                        "parameter": name, "units": units, "vertical_type": kind, **ensemble,
+                        "parameter": name, "units": units, "vertical_type": kind, **ensemble, **accumulation,
                         "grib_mnemonic": record.mnemonic, "grib_level": record.level,
                         "step_type": get(handle, "stepType"),
-                        **({"precipitation_component": "parameterized_convection" if name == "convective_qpf"
-                            else "total"} if name in ACCUMULATIONS else {}),
                         "vertical_level": level, "interval_start_hour": start,
                         "interval_start": (cycle + timedelta(hours=start)).isoformat(),
                         "interval_end": valid.isoformat(), "wind_orientation": wind,
@@ -178,7 +205,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                     if product != "native" or name == "land_mask":
                         grid_fields.setdefault(true_name, []).append((level, values, metadata))
                         row, col = np.unravel_index(np.nanargmax(values), values.shape)
-                        extrema.append({**context, **metadata, "minimum": float(np.nanmin(values)),
+                        extrema.append({**context, **metadata, "variable": true_name, "minimum": float(np.nanmin(values)),
                                         "maximum": float(values[row, col]),
                                         "max_lat": float(grid.latitude[row, col]),
                                         "max_lon": float(grid.longitude[row, col])})
@@ -245,6 +272,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
         report["grid_file"] = path.relative_to(root).as_posix()
         report["grid_bytes"] = path.stat().st_size
         timing["netcdf"] = perf_counter() - started
+    if accumulation_fields and report.get("grid_file"):
+        report["accumulation_fields"] = accumulation_fields
     report["extrema"] = extrema
     return report, table
 
@@ -345,7 +374,24 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
                 break
         if interrupted:
             break
+    precip_started = perf_counter()
+    grid_integrity(root, reports)
+    totals = Counter()
+    audited_fields = {}
+    for report in reports:
+        if report.get("grid_file"):
+            report["grid_bytes"] = (root / report["grid_file"]).stat().st_size
+        for field in report.get("accumulation_fields", ()):
+            totals.update(field["integrity_cells"])
+            audited_fields[report["source"], field["variable"]] = field
+    for row in extrema:
+        field = audited_fields.get((row["source"], row["variable"]))
+        if field:
+            row.update({f"raw_{key}": row[key] for key in field["usable_extrema"]})
+            row.update(field["usable_extrema"], precipitation_qc_counts=json.dumps(field["integrity_cells"]))
+    grid_integrity_seconds = perf_counter() - precip_started
     tables_started = perf_counter()
+    point_integrity_seconds = 0.0
     if rows:
         table = pd.DataFrame(rows)
         point_keys = ["model", "initialization", "lead_hour", "station", "sample_lat", "sample_lon"]
@@ -355,6 +401,11 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
         target_index = pd.MultiIndex.from_frame(table[point_keys])
         table["model_terrain_m"] = terrain.reindex(target_index).to_numpy()
         table["sample_land_mask"] = land.reindex(target_index).to_numpy()
+        point_started = perf_counter()
+        if table.parameter.isin(ALL_ACCUMULATIONS).any():
+            table, audit = point_integrity(table, detail=True)
+            dump(root / "precipitation_integrity.json", audit)
+        point_integrity_seconds = perf_counter() - point_started
         table.to_csv(root / "points.csv", index=False)
         table.to_parquet(root / "points.parquet", index=False)
         comparison = compare_points(table, "temperature_2m").dropna(axis=1, how="all")
@@ -379,7 +430,12 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
                            if inventory_only else budget - remaining[0]),
         "interrupted": interrupted, "point_rows": len(rows),
         "planned_samples": len(plan), "products": reports, "parameter_limitations": limitations,
-        "timing_seconds": {"ingestion_total": round(perf_counter() - started, 6),
+        "precipitation_integrity": {"grid_cell_flags": dict(sorted(totals.items())),
+                                    "point_paths": "precipitation_integrity.json"
+                                    if (root / "precipitation_integrity.json").exists() else None},
+        "timing_seconds": {"precipitation_grid_integrity": round(grid_integrity_seconds, 6),
+                           "precipitation_point_integrity": round(point_integrity_seconds, 6),
+                           "ingestion_total": round(perf_counter() - started, 6),
                            "point_and_extrema_tables": round(perf_counter() - tables_started, 6)},
     }
     return manifest
