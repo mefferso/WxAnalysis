@@ -70,7 +70,7 @@ def main():
         package = load(args.config, "packages")[args.package]
         registry = load(args.config, "parameters")
         if args.parameters:
-            package["parameters"] = list(dict.fromkeys(args.parameters.split(",")))
+            package["parameters"] = list(dict.fromkeys(name.strip() for name in args.parameters.split(",")))
         if args.pressure_levels:
             package["pressure_hpa"] = sorted(set(map(int, args.pressure_levels.split(","))))
         if not set(package["parameters"]) <= registry.keys() or any(
@@ -83,7 +83,9 @@ def main():
         for point in args.point:
             name, lat, lon, elevation = point.split(",")
             stations[name] = [float(lat), float(lon), float(elevation)]
-        if args.vertical == "pressure":
+        if args.vertical == "pressure" or not any(
+            south <= lat <= north and west <= lon <= east for lat, lon, _ in stations.values()
+        ):
             package["native_levels"] = []
         exact = {}
         for value in args.exact:

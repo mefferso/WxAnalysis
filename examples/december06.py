@@ -34,6 +34,7 @@ def diagnose(grid, surface, previous=None):
     convergence = engine.calculate("convergence")
     moisture = engine.calculate("moisture_flux_convergence")
     theta_e = engine.calculate("theta_e_advection")
+    vorticity_advection = engine.calculate("vorticity_advection")
     u, v = engine.winds()
     speed = grid.u.copy(data=np.hypot(u.magnitude, v.magnitude)) * 1.94384
     box_pixels = echoes.where(box)
@@ -52,6 +53,9 @@ def diagnose(grid, surface, previous=None):
         "quiet_925_qflux_convergence_per_1e6s": stat(moisture.sel(pressure=925) * 1e6, quiet),
         "quiet_925_theta_e_advection_k_hour": stat(theta_e.sel(pressure=925) * 3600, quiet),
         "quiet_250_divergence_per_1e5s": stat(-convergence.sel(pressure=250) * 1e5, quiet),
+        "quiet_250_minus_500_vort_adv_per_1e9s2": stat(
+            (vorticity_advection.sel(pressure=250) - vorticity_advection.sel(pressure=500)) * 1e9, quiet,
+        ),
     }
     for key, unit in (("omega", "pa_per_s"), ("vertical_velocity", "m_per_s")):
         if key in grid:

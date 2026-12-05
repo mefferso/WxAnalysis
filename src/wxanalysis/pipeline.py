@@ -134,7 +134,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                                "qc": "pass" if np.isfinite(values[row, col]) else "masked"}
                               for (row, col), station in station_points]
                     table.extend(points)
-                    if product != "native":
+                    if product != "native" or name == "land_mask":
                         grid_fields.setdefault(true_name, []).append((level, values, metadata))
                         row, col = np.unravel_index(np.nanargmax(values), values.shape)
                         extrema.append({**context, **metadata, "minimum": float(np.nanmin(values)),
@@ -230,6 +230,12 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
     (root / "grids").mkdir()
     reports, rows, extrema, limitations = [], [], [], []
     remaining = [budget]
+    w, s, e, n = bounds
+    stations = {name: station for name, station in stations.items()
+                if s <= station[0] <= n and w <= station[1] <= e}
+    if not stations:
+        # Native columns are point-only. Static fields routed there still apply.
+        package = {**package, "native_levels": []}
     output_bytes = 0
     interrupted = False
     for model, spec, cycle, lead in plan:
@@ -288,8 +294,7 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
         comparison.to_csv(root / "temperature_comparison.csv", index=False)
     if extrema:
         pd.DataFrame(extrema).to_parquet(root / "extrema.parquet", index=False)
-    core = [entry for entry in reports if entry["product"] in {"grid", "surface"}]
-    has_grids = any(entry.get("grid_file") for entry in core)
+    has_grids = any(entry.get("grid_file") for entry in reports)
     if inventory_only:
         status = "inventory"
     elif not has_grids and not rows:

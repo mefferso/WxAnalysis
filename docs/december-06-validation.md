@@ -1,5 +1,6 @@
 # December 6, 2026 Gulf Coast validation
 
+The [Phase 2 hourly revisit](december-06-phase2.md) distinguishes first echoes from the later period of persistence.
 The [hosted verification](https://github.com/mefferso/WxAnalysis/actions/runs/47477756443) used the 00Z December 5 HRRR and RRFS and 21Z December 4 RAP, all valid at 06Z December 6. At Baton Rouge, the sampled 2-m temperatures were 72.9°F HRRR, 72.2°F RAP, and 72.5°F RRFS. Values in the hosted NetCDF and Parquet agreed with each other and with direct nearest-point sampling of the source GRIBs within 0.00003 K. HRRR and RRFS sampled roughly 1.0 km from the aerodrome and RAP sampled 6.9 km away. The RAP result is a 13-km model-grid sample.
 
 A separate regional download sampled the same runs over 91.55–89.95°W and 30.30–31.50°N. The table gives maximum composite simulated reflectivity and mean 925-hPa wind speed across native grid cells in that box. Convert the wind vector magnitude to knots by multiplying by 1.94384.

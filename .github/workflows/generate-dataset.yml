@@ -1,8 +1,5 @@
 name: Generate event dataset
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/generate-dataset.yml']
   workflow_dispatch:
     inputs:
       event:
@@ -51,8 +48,6 @@ permissions:
 
 jobs:
   build:
-    # One-time real-data check on the Phase 2 merge.
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.before == '32fc8bc69c77ddd63e8db642398078f2d78c8c40' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -81,17 +76,6 @@ jobs:
           WX_BUDGET: ${{ inputs.download_mib }}
         shell: bash
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            WX_EVENT='Phase 2 general multi-cycle validation'
-            WX_PACKAGE=general
-            WX_DOMAIN=local
-            WX_MODELS=hrrr,rap,rrfs
-            WX_CYCLES=2
-            WX_LEADS=0,3,6
-            WX_INIT=2026-12-05T03:00Z
-            WX_VERTICAL=pressure
-            WX_BUDGET=1500
-          fi
           args=(--event "$WX_EVENT" --package "$WX_PACKAGE" --domain "$WX_DOMAIN"
                 --models "$WX_MODELS" --cycles "$WX_CYCLES"
                 --vertical "$WX_VERTICAL" --download-mib "$WX_BUDGET")

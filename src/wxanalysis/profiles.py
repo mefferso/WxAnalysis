@@ -96,3 +96,30 @@ def storm_kinematics(pressure_pa, height_agl_m, u_east_ms, v_north_ms):
                                                    storm_u=right[0], storm_v=right[1])
             result[f"right_srh_{top}m_m2s2"] = srh.m
     return result
+
+
+def diagnose_native_column(points, *, station, model, initialization, valid_time):
+    """Calculate parcel and fog metrics with model/cycle/site provenance."""
+    rows = points.loc[
+        points.station.eq(station) & points.model.eq(model) &
+        points.initialization.eq(initialization) & points.valid_time.eq(valid_time) &
+        points.vertical_type.eq("hybrid") & points.qc.eq("pass")
+    ]
+    fields = ["native_pressure", "native_temperature", "native_specific_humidity", "native_height"]
+    selected = rows[rows.parameter.isin(fields)]
+    expected_units = {"native_pressure": "Pa", "native_temperature": "K",
+                      "native_specific_humidity": "kg kg**-1", "native_height": "gpm"}
+    for name, unit in expected_units.items():
+        if set(selected.loc[selected.parameter.eq(name), "units"]) != {unit}:
+            raise ValueError(f"Missing or unexpected units for {name}")
+    locations = selected[["sample_lat", "sample_lon", "source"]].drop_duplicates()
+    if len(locations) != 1:
+        raise ValueError("Native column spans multiple cells or source products")
+    column = selected.pivot(index="vertical_level", columns="parameter", values="value").sort_index()
+    if not np.array_equal(column.index, np.arange(1, len(column) + 1)):
+        raise ValueError("A consecutive native profile starting at level 1 is required")
+    p, t, q, z = (column[name].to_numpy() for name in fields)
+    return {"station": station, "model": model, "initialization": initialization, "valid_time": valid_time,
+            **locations.iloc[0].to_dict(), "native_levels": len(column), "derived": True,
+            "source_parameters": fields, "method": "See docs/diagnostics.md for parcel and inversion methods",
+            "parcel": parcel_diagnostics(p, t, q), "boundary_layer": boundary_layer(p, t, q, z)}
