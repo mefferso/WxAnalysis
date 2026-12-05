@@ -108,9 +108,13 @@ def ranges(records, selected, total):
 
 def object_size(url):
     with http() as session:
-        response = session.head(url, timeout=(8, 20))
-        response.raise_for_status()
-        return int(response.headers["Content-Length"])
+        with session.get(f"{url}?wxanalysis_size=1", headers={"Range": "bytes=0-0"},
+                         timeout=(8, 25), stream=True) as response:
+            response.raise_for_status()
+            match = re.fullmatch(r"bytes 0-0/(\d+)", response.headers.get("Content-Range", ""))
+            if response.status_code != 206 or match is None:
+                raise ValueError(f"Server did not report total GRIB size for {url}")
+            return int(match[1])
 
 
 def fetch_range(task, url, folder):

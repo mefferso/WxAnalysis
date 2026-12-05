@@ -117,3 +117,23 @@ def test_dewpoint_depression_uses_same_grid_point_and_preserves_missing():
     result = dewpoint_depression(records).set_index("station")
     assert result.loc["KBTR", "dewpoint_depression_k"] == 4
     assert pd.isna(result.loc["KMSY", "dewpoint_depression_k"])
+
+
+def test_object_size_validates_ranged_response(monkeypatch):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from wxanalysis.source import object_size
+
+    def session(status, content_range):
+        def get_response(url, *, headers, timeout, stream):
+            assert headers == {"Range": "bytes=0-0"} and stream
+            return nullcontext(SimpleNamespace(
+                status_code=status, headers={"Content-Range": content_range}, raise_for_status=lambda: None,
+            ))
+        return nullcontext(SimpleNamespace(get=get_response))
+
+    monkeypatch.setattr("wxanalysis.source.http", lambda: session(206, "bytes 0-0/4517"))
+    assert object_size("https://example.test/a.grib2") == 4517
+    monkeypatch.setattr("wxanalysis.source.http", lambda: session(200, ""))
+    with pytest.raises(ValueError, match="total GRIB size"):
+        object_size("https://example.test/a.grib2")

@@ -118,8 +118,11 @@ def main():
                    args.inventory_only, args.event)
     manifest.update(discovery=discovery, unavailable_leads=unavailable, requested_leads=[] if valids else leads,
                     package_name=args.package, requested_valid_times=[item.isoformat() for item in valids])
+    coverage = {(model, cycle.isoformat()) for model, _, cycle, _ in plan}
     if manifest["status"] == "complete" and any(
-        len(entry["cycles"]) < entry["requested_cycle_count"] for entry in discovery.values()
+        len(entry["cycles"]) < entry["requested_cycle_count"]
+        or any((model, cycle) not in coverage for cycle in entry["cycles"])
+        for model, entry in discovery.items()
     ):
         manifest["status"] = "partial"
     if args.inventory_only and not any(entry.get("inventory_fields") for entry in manifest["products"]):
