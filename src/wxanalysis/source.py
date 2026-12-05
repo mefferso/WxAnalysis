@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import lru_cache
 from itertools import groupby
 from pathlib import Path
 import re
@@ -28,6 +29,7 @@ def http():
     return session
 
 
+@lru_cache(maxsize=128)
 def index(url):
     with http() as session:
         response = session.get(url + ".idx", timeout=(8, 25))
@@ -55,15 +57,19 @@ def horizon(model, cycle):
     return model["short_horizon"]
 
 
-def discover(model, anchor, count, lead):
+def discover(model, anchor, count, leads, products):
+    """Find cycles with an inventory for every requested lead within their horizon."""
     candidate = anchor.replace(minute=0, second=0, microsecond=0)
-    found = []
-    errors = []
-    while candidate >= anchor - timedelta(hours=30) and len(found) < count:
-        if candidate.hour % model["interval"] == 0 and lead <= horizon(model, candidate):
-            url = product_url(model, "grid", candidate, lead)
+    found, errors = [], []
+    maximum = max(model["short_horizon"], model.get("extended_horizon", 0))
+    eligible = [lead for lead in leads if lead <= maximum]
+    while candidate >= anchor - timedelta(hours=30) and len(found) < count and eligible:
+        if candidate.hour % model["interval"] == 0 and max(eligible) <= horizon(model, candidate):
+            # Test the slowest lead first so an in-progress cycle can be skipped quickly.
+            urls = [product_url(model, product, candidate, lead)
+                    for lead in reversed(eligible) for product in products(lead)]
             try:
-                if index(url):
+                if urls and all(index(url) for url in urls):
                     found.append(candidate)
             except (requests.RequestException, ValueError) as exc:
                 errors.append(str(exc))
@@ -78,7 +84,7 @@ def select(records, parameters, levels, cycle, lead):
         if record.cycle != cycle.strftime("%Y%m%d%H"):
             raise ValueError("Inventory initialization differs from the requested cycle")
         for name, (mnemonic, level_type, _) in parameters.items():
-            if record.mnemonic != mnemonic:
+            if not re.fullmatch(mnemonic, record.mnemonic):
                 continue
             patterns = levels[level_type] if level_type in levels else [level_type]
             if not any(re.fullmatch(pattern, record.level) for pattern in patterns):

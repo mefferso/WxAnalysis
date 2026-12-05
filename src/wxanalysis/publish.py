@@ -1,6 +1,7 @@
 """Prepare the bounded GitHub-readable payload for an artifact-backed run."""
 
 import argparse
+from datetime import datetime, timedelta
 from pathlib import Path
 import json
 import os
@@ -16,7 +17,8 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
     if manifest["status"] != "complete":
         raise ValueError("Publication requires a complete dataset")
     artifact_name = f"wxanalysis-{run_id}-{run_attempt}"
-    points = pd.read_csv(output / "points.csv", keep_default_na=False)
+    point_path = output / "points.csv"
+    points = pd.read_csv(point_path, keep_default_na=False) if point_path.exists() else pd.DataFrame(columns=["station"])
     columns = ["model", "initialization", "lead_hour", "valid_time", "parameter", "units",
                "vertical_type", "vertical_level", "interval_start_hour", "wind_orientation",
                "sample_lat", "sample_lon", "sample_distance_m", "sample_land_mask",
@@ -30,9 +32,7 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
     for station, rows in points.groupby("station"):
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", station):
             raise ValueError(f"Invalid station identifier in exported data: {station}")
-        selected = rows[rows.parameter.isin(["temperature_2m", "dewpoint_2m", "reflectivity", "qpf",
-                                             "temperature", "relative_humidity", "specific_humidity", "native_temperature",
-                                             "native_pressure", "native_specific_humidity"])]
+        selected = rows
         selected = selected.sort_values(["valid_time", "model", "initialization", "parameter"])
         path = folder / f"{station}.csv"
         if len(selected) > 1400:
@@ -43,14 +43,20 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
                 if len(sample) <= 1400:
                     selected = sample
                     break
-        selected = selected.head(1400)
+        if len(selected) > 1400:
+            # Keep complete valid-time groups; very large profiles remain in Parquet.
+            counts = selected.groupby("valid_time").valid_time.transform("size")
+            selected = selected[counts <= 1400]
+            keep = selected.groupby("valid_time").size().cumsum()
+            selected = selected[selected.valid_time.isin(keep.index[keep <= 1400])]
         selected[columns].to_csv(path, index=False)
         files[station] = {"path": path.relative_to(destination.parent).as_posix(),
                           "rows": len(selected), "available_rows": len(rows),
                           "truncated": len(selected) < len(rows)}
     manifest["artifact"] = {
         "name": artifact_name, "id": int(artifact), "run_id": int(run_id), "url": dataset_url,
-        "retention_days": retention, "download": f"gh run download {run_id} -R {repository} -n {artifact_name}",
+        "retention_days": retention,
+        "expected_expiration": (datetime.fromisoformat(manifest["created_at"]) + timedelta(days=retention)).isoformat(), "download": f"gh run download {run_id} -R {repository} -n {artifact_name}",
         "uncompressed_size_bytes": sum(path.stat().st_size for path in output.rglob("*") if path.is_file()),
     }
     manifest["point_csvs"] = files

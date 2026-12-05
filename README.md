@@ -4,7 +4,7 @@ WxAnalysis packages real HRRR, RAP, and operational RRFS guidance for quantitati
 
 ## Generate an event dataset
 
-Open [Actions → Generate event dataset](https://github.com/mefferso/WxAnalysis/actions/workflows/generate-dataset.yml) and select **Run workflow** on `main`. The default regional run requests one recent available cycle per model, leads 0, 3 and 6, and selected native profiles. Select **inventory_only** first for a larger event to estimate GRIB byte ranges and see field availability. The workflow retains artifacts for 14 days by default.
+Open [Actions → Generate event dataset](https://github.com/mefferso/WxAnalysis/actions/workflows/generate-dataset.yml) and select **Run workflow** on `main`. The default regional run requests one recent available cycle per model, leads 0, 3 and 6, and selected native profiles. Select **inventory_only** first for a larger event to estimate GRIB byte ranges and see field availability. The workflow retains artifacts for 30 days by default.
 
 | Input | Accepted values |
 | --- | --- |
@@ -37,3 +37,9 @@ wxanalysis --event 'Dec 6 Gulf Coast' --domain regional --package smoke \
 ```
 
 Use a new output directory for each invocation. The [source and QC notes](docs/data.md) describe product choices, field matching, and the actual scope of the comparison utilities.
+
+## Phase 2 analysis
+
+Use `general` for a bounded overview, `synoptic` for 24 pressure levels, `convection` for pressure and surface fields around initiation, `fog` for near-surface and radiation fields, or `soundings` for the 50-level HRRR/RAP native profile subset. Override the requested gridded fields or pressure levels with `--parameters` and `--pressure-levels`. Check large requests with `--inventory-only` before downloading. The default artifact retention is now 30 days. Repositories can set the `WXANALYSIS_RETENTION_DAYS` Actions variable within their retention policy.
+
+A partial run keeps the available products in an artifact and reports nonzero status. A complete grid-only run can publish even when there are no station points. See the [diagnostic methods](docs/diagnostics.md) and [AI retrieval workflow](AGENTS.md).

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from .pipeline import dump, run
+from .pipeline import dump, routes, run
 from .source import discover, horizon
 
 
@@ -31,6 +31,8 @@ def args_parser():
     parser.add_argument("--event", default="Gulf Coast forecast")
     parser.add_argument("--domain", default="regional", help="configured domain or W,S,E,N")
     parser.add_argument("--package", default="general")
+    parser.add_argument("--parameters", help="Override gridded field names with a comma-separated list")
+    parser.add_argument("--pressure-levels", help="Override pressure levels in hPa")
     parser.add_argument("--models", default="hrrr,rap,rrfs")
     parser.add_argument("--cycles", type=int, default=1)
     parser.add_argument("--init", default="", help="ISO UTC anchor for discovery")
@@ -67,6 +69,16 @@ def main():
             raise ValueError("Invalid west,south,east,north bounds")
         package = load(args.config, "packages")[args.package]
         registry = load(args.config, "parameters")
+        if args.parameters:
+            package["parameters"] = list(dict.fromkeys(args.parameters.split(",")))
+        if args.pressure_levels:
+            package["pressure_hpa"] = sorted(set(map(int, args.pressure_levels.split(","))))
+        if not set(package["parameters"]) <= registry.keys() or any(
+            registry[name][1] == "native" for name in package["parameters"]
+        ):
+            raise ValueError("Unknown or non-gridded parameter")
+        if not all(1 <= level <= 1100 for level in package["pressure_hpa"]):
+            raise ValueError("Pressure levels must be between 1 and 1100 hPa")
         stations = load(args.config, "stations")
         for point in args.point:
             name, lat, lon, elevation = point.split(",")
@@ -100,7 +112,11 @@ def main():
             found, errors = sorted(set(exact[model]), reverse=True), []
             count = len(found)
         else:
-            found, errors = discover(spec, anchor, args.cycles, leads[0])
+            def products(lead):
+                routed, _ = routes(spec, package, registry, lead)
+                return [product for product in routed if product in spec]
+
+            found, errors = discover(spec, anchor, args.cycles, leads, products)
             count = args.cycles
         discovery[model] = {
             "requested_cycle_count": count, "cycles": [point.isoformat() for point in found],
@@ -129,7 +145,7 @@ def main():
         manifest["status"] = "failed"
     dump(args.output / "manifest.json", manifest)
     print(f"{manifest['status']}: {manifest['point_rows']:,} point rows")
-    return 1 if manifest["status"] == "failed" else 0
+    return {"failed": 1, "partial": 2}.get(manifest["status"], 0)
 
 
 if __name__ == "__main__":

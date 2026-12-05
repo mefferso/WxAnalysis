@@ -7,7 +7,7 @@ name = "wxanalysis"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-  "eccodes==2.50.1", "numpy>=2.2,<3", "pandas>=2.3,<4", "pyarrow>=20,<27",
+  "eccodes==2.50.1", "metpy>=1.7,<2", "numpy>=2.2,<3", "pandas>=2.3,<4", "pyarrow>=20,<27",
   "xarray==2026.12.0", "h5netcdf>=1.6,<2", "h5py>=3.12,<4",
   "pyproj>=3.7,<4", "requests>=2.32.4,<3", "PyYAML>=6,<7",
 ]
@@ -17,3 +17,4 @@ test = ["pytest>=8,<10"]
 
 [project.scripts]
 wxanalysis = "wxanalysis.cli:main"
+wxanalysis-query = "wxanalysis.query:main"

@@ -1,4 +1,5 @@
 hrrr:
+  unavailable_parameters: [vertical_velocity, cloud_ice]
   interval: 1
   short_horizon: 18
   extended_cycles: [0, 6, 12, 18]
@@ -14,9 +15,12 @@ rap:
   resolution_km: 13
   grid: https://noaa-rap-pds.s3.amazonaws.com/rap.{date}/rap.t{cycle}z.awp130pgrbf{lead:02d}.grib2
   land_mask_in_native: true
-  unavailable_parameters: [specific_humidity]
+  unavailable_parameters: [specific_humidity, vertical_velocity, cloud_liquid, cloud_ice, sensible_heat_flux, latent_heat_flux, downward_shortwave_flux, downward_longwave_flux]
+  pressure_availability:
+    absolute_vorticity_native: [500]
   native: https://noaa-rap-pds.s3.amazonaws.com/rap.{date}/rap.t{cycle}z.awp130bgrbf{lead:02d}.grib2
 rrfs:
+  unavailable_parameters: [omega]
   interval: 1
   short_horizon: 18
   extended_cycles: [0, 6, 12, 18]

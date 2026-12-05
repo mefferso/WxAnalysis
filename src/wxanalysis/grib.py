@@ -124,6 +124,15 @@ def identity(handle, record, codes, cycle, lead):
     elif record.level.startswith("entire atmosphere") and kind not in {"atmosphere", "atmosphereSingleLayer",
                                                                          "entireAtmosphere"}:
         raise ValueError(f"Expected entire atmosphere, got {kind}")
+    else:
+        type_by_label = {"mean sea level": "meanSea", "cloud ceiling": "cloudCeiling",
+                         "low cloud layer": "lowCloudLayer", "middle cloud layer": "middleCloudLayer",
+                         "high cloud layer": "highCloudLayer", "1000-0 m above ground": "heightAboveGroundLayer"}
+        if record.level in type_by_label and kind != type_by_label[record.level]:
+            raise ValueError(f"GRIB level {kind} differs from {record.level}")
+        if record.level == "1000-0 m above ground":
+            if get(handle, "bottomLevel") != 0 or get(handle, "topLevel") != 1000:
+                raise ValueError("Expected 0–1 km SRH layer")
     interval = re.fullmatch(r"(\d+)-(\d+) hour acc fcst", record.period)
     if interval:
         if (get(handle, "stepType"), get(handle, "startStep"), get(handle, "endStep")) != (
