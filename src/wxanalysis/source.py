@@ -1,6 +1,9 @@
 """NOAA index discovery, exact byte selection, and bounded I/O."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
+from queue import SimpleQueue
+from threading import local
 from dataclasses import astuple, dataclass
 from datetime import timedelta
 from functools import lru_cache
@@ -10,6 +13,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import time, time_ns
 import json
+import logging
+import sqlite3
 import os
 import re
 
@@ -18,7 +23,11 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from .precipitation import ACCUMULATIONS
+from .range_cache import configured_cache
 from .refs import FIELDS as ENSEMBLE_FIELDS
+
+
+LOG = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -83,8 +92,10 @@ def _index(url, cache_directory, _time_bucket):
                 records = _parse_index(url, cache_path.read_text())
                 if records:
                     return records
-        except (OSError, ValueError):
+        except FileNotFoundError:
             pass
+        except (OSError, ValueError):
+            LOG.warning("Ignoring unreadable discovery index %s", cache_path, exc_info=True)
     return _origin_index(url, cache_path)
 
 
@@ -110,7 +121,7 @@ def _origin_index(url, cache_path, *, fresh=False):
                 stream.write(body)
             temporary.replace(cache_path)
         except OSError:
-            pass
+            LOG.warning("Cannot write discovery index %s", cache_path, exc_info=True)
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
@@ -227,7 +238,7 @@ def object_size(url):
     return object_revision(url).size
 
 
-def fetch_range(task, url, folder, revision=None):
+def fetch_range(task, url, folder, revision=None, *, session=None):
     start, stop, _ = task
     revision = revision or object_revision(url)
     header = f"bytes={start}-{stop - 1}"
@@ -237,7 +248,7 @@ def fetch_range(task, url, folder, revision=None):
     params = {"wxanalysis_range": f"{start}-{stop - 1}"}
     if revision.version:
         params["versionId"] = revision.version
-    with http() as session:
+    with (http() if session is None else nullcontext(session)) as session:
         with session.get(url, params=params, headers=headers, timeout=(8, 45), stream=True) as response:
             if response.status_code == 412:
                 raise ValueError(f"GRIB object revision changed for {url}")
@@ -264,9 +275,67 @@ def fetch_range(task, url, folder, revision=None):
             return path
 
 
-def download(tasks, url, folder, revision):
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        for start in range(0, len(tasks), 12):
-            batch = tasks[start:start + 12]
-            files = pool.map(lambda task: fetch_range(task, url, Path(folder), revision), batch)
-            yield from zip(batch, files, strict=True)
+def download(tasks, url, folder, revision, *, metrics=None):
+    """Reuse one HTTP session per worker and cache only strongly pinned ranges."""
+    cache = configured_cache()
+    clients = SimpleQueue()
+    worker = local()
+    folder = Path(folder)
+    if metrics is None:
+        metrics = {}
+    metrics.update(cache_enabled=cache is not None, cache_hits=0, cache_misses=0, cache_bypassed=0,
+                   cache_errors=0, cached_bytes=0, origin_range_bytes=0, origin_range_requests=0,
+                   cache_revision_rechecks=0)
+
+    def fetch(task):
+        start, stop, _ = task
+        path = folder / f"{start}.grib2"
+        key = cache.key(url, revision, start, stop) if cache else None
+        eligible = cache is not None and cache.supports(key, stop - start)
+        outcome = "miss" if eligible else "bypass"
+        if eligible:
+            try:
+                outcome = cache.read(key, stop - start, path)
+            except (OSError, sqlite3.Error):
+                outcome = "corrupt"
+                LOG.warning("Cannot read cached GRIB range for %s at %d", url, start, exc_info=True)
+            if outcome == "hit":
+                return path, outcome, False
+            if outcome == "corrupt":
+                LOG.warning("Refetching corrupt GRIB cache entry for %s at %d", url, start)
+        if not hasattr(worker, "session"):
+            worker.session = http()
+            clients.put(worker.session)
+        path = fetch_range(task, url, folder, revision, session=worker.session)
+        write_error = False
+        if eligible:
+            try:
+                cache.write(key, path)
+            except (OSError, sqlite3.Error):
+                LOG.warning("Cannot cache GRIB range for %s at %d", url, start, exc_info=True)
+                write_error = True
+        return path, outcome, write_error
+
+    try:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for start in range(0, len(tasks), 12):
+                batch = tasks[start:start + 12]
+                for task, (path, outcome, write_error) in zip(batch, pool.map(fetch, batch), strict=True):
+                    length = task[1] - task[0]
+                    if outcome == "hit":
+                        metrics["cache_hits"] += 1
+                        metrics["cached_bytes"] += length
+                    else:
+                        metrics["origin_range_requests"] += 1
+                        metrics["origin_range_bytes"] += length
+                        metrics["cache_bypassed" if outcome == "bypass" else "cache_misses"] += 1
+                        metrics["cache_errors"] += int(outcome == "corrupt" or write_error)
+                    yield task, path
+        if metrics["cache_hits"]:
+            # Revalidate again after reading cached bytes to detect mid-product revisions.
+            metrics["cache_revision_rechecks"] += 1
+            if object_revision(url) != revision:
+                raise ValueError(f"GRIB object revision changed during cached reads for {url}")
+    finally:
+        while not clients.empty():
+            clients.get().close()

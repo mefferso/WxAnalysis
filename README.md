@@ -1,5 +1,7 @@
 # WxAnalysis
 
+See the [current capability guide](docs/capabilities.md) for supported models, terrain screening, diagnostic commands, installed usage and caching. The [Phase 4.3/4.4 audit register](docs/phase43-44-audit.md) links findings to validation evidence.
+
 WxAnalysis packages real HRRR, RAP, and operational RRFS guidance for quantitative forecast analysis. It preserves the model initialization, actual valid time, original grid, vertical coordinate, and precipitation accumulation window. The GitHub Actions workflow runs on demand.
 
 ## Generate an event dataset

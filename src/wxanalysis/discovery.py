@@ -36,28 +36,40 @@ def _check_product(spec, product, cycle, lead, names, package, registry):
             "available": {name: sorted(actual) for name, actual in sorted(available.items())}}
 
 
-def discover_valid(spec, anchor, count, valids, package, registry, *, strict_fields=False,
-                   strict_levels=False, lookback_hours=30):
-    """Search newest first from the UTC anchor, without mixing leads across cycles."""
+def discover_valid(spec, anchor, count, valids, package, registry, **kwargs):
+    """Search for complete cycles at fixed UTC valid times."""
+    return _discover(spec, anchor, count, package, registry, valids=valids, **kwargs)
+
+
+def discover_leads(spec, anchor, count, leads, package, registry, **kwargs):
+    """Search for complete cycles at fixed forecast offsets."""
+    return _discover(spec, anchor, count, package, registry, leads=leads, **kwargs)
+
+
+def _discover(spec, anchor, count, package, registry, *, valids=(), leads=(), strict_fields=False,
+              strict_levels=False, lookback_hours=30):
     valids = sorted(set(valids))
+    maximum = max(spec["short_horizon"], spec.get("extended_horizon", 0))
+    eligible = sorted({lead for lead in leads if spec.get("minimum_lead", 0) <= lead <= maximum})
     start = anchor.replace(minute=0, second=0, microsecond=0)
-    candidate = min(start, valids[0])
+    candidate = min(start, valids[0]) if valids else start
     found, attempts = [], []
     last = start - timedelta(hours=lookback_hours)
-    while candidate >= last and len(found) < count:
+    while candidate >= last and len(found) < count and (valids or eligible):
         cycle = candidate
         candidate -= timedelta(hours=1)
         if cycle.hour % spec["interval"]:
             continue
-        leads = [int((valid - cycle).total_seconds() / 3600) for valid in valids]
+        stamps = valids or [cycle + timedelta(hours=lead) for lead in eligible]
+        offsets = [int((valid - cycle).total_seconds() / 3600) for valid in stamps]
         limit = horizon(spec, cycle)
         trial = {"initialization": cycle.isoformat(), "horizon_hours": limit,
-                 "lead_hours": leads, "checks": []}
+                 "lead_hours": offsets, "checks": []}
         attempts.append(trial)
-        if max(leads) > limit or min(leads) < spec.get("minimum_lead", 0):
+        if max(offsets) > limit or min(offsets) < spec.get("minimum_lead", 0):
             trial["status"] = "outside_model_horizon"
             continue
-        for valid, lead in reversed(list(zip(valids, leads, strict=True))):
+        for valid, lead in reversed(list(zip(stamps, offsets, strict=True))):
             routed, omitted = routes(spec, package, registry, lead)
             absent = {product: names for product, names in routed.items() if product not in spec}
             routed = {product: names for product, names in routed.items() if product in spec}
@@ -80,7 +92,9 @@ def discover_valid(spec, anchor, count, valids, package, registry, *, strict_fie
             trial["status"] = "selected"
             found.append(cycle)
     return found, {
-        "policy": "newest cycle with complete indexed fields at all requested UTC valid times",
+        "policy": "newest cycle with complete indexed fields",
+        "time_selection": "utc_valid_times" if valids else "forecast_leads",
+        "requested_leads": list(leads),
         "anchor": anchor.isoformat(), "search_earliest": last.isoformat(),
         "lookback_hours": lookback_hours, "strict_explicit_fields": strict_fields,
         "strict_explicit_pressure_levels": strict_levels,

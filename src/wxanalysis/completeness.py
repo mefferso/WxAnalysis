@@ -4,7 +4,7 @@ from datetime import datetime
 
 
 def finalize(manifest, plan, *, inventory_only=False, discovery=None, unavailable=(), valids=(),
-             required=(), explicit_gaps=None, expected_inventories=None):
+             required=(), explicit_gaps=None, expected_inventories=None, strict_leads=False):
     discovery = discovery or {}
     explicit_gaps = explicit_gaps or {}
     expected_inventories = expected_inventories or {}
@@ -61,6 +61,8 @@ def finalize(manifest, plan, *, inventory_only=False, discovery=None, unavailabl
         manifest["exact_coverage"] = exact_coverage
         if manifest["status"] == "complete" and any(r["status"] != "complete" for r in exact_coverage):
             manifest["status"] = "partial"
+    if strict_leads and unavailable and manifest["status"] in {"complete", "inventory"}:
+        manifest["status"] = "partial"
     coverage = {(model, cycle.isoformat()) for model, _, cycle, _ in plan}
     if manifest["status"] == "complete" and any(
         len(entry["cycles"]) < entry["requested_cycle_count"]

@@ -120,9 +120,11 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
     collected = {}
     accumulation_fields = []
     timing.update(range_wait=0.0, decode_and_sample=0.0, netcdf=0.0)
+    transfers = {}
+    report["grib_range_transfer"] = transfers
     with TemporaryDirectory(prefix="ranges-", dir=root) as folder:
         started = perf_counter()
-        for (_, _, messages), path in download(tasks, url, folder, revision):
+        for (_, _, messages), path in download(tasks, url, folder, revision, metrics=transfers):
             timing["range_wait"] += perf_counter() - started
             started = perf_counter()
             for record, handle in fields(path, messages):
@@ -227,6 +229,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
             path.unlink()
             timing["decode_and_sample"] += perf_counter() - started
             started = perf_counter()
+        timing["range_wait"] += perf_counter() - started
     for name, (_, level_type, _) in selections.items():
         expected = levels[level_type] if level_type in levels else [level_type]
         for pattern in expected:
@@ -336,12 +339,13 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
     """Run an immutable forecast plan and write a manifest even if processing fails."""
     root.mkdir(parents=True, exist_ok=False)
     reports, rows, extrema, limitations = [], [], [], []
-    plan = list(plan)
     manifest_context = {**(context or {}), "event": event, "processing_version": __version__,
                         "schema_version": 1, "created_at": datetime.now(UTC).isoformat(),
                         "package": package, "bounds_west_south_east_north": bounds,
-                        "planned_samples": len(plan), "products": reports, "parameter_limitations": limitations}
+                        "planned_samples": 0, "products": reports, "parameter_limitations": limitations}
     try:
+        plan = list(plan)
+        manifest_context["planned_samples"] = len(plan)
         manifest_context["processing_environment"] = processing_environment(plan, bounds, stations, package, registry)
         (root / "grids").mkdir()
         manifest = _run(root, plan, bounds, stations, package, registry, budget, inventory_only, event,
@@ -422,6 +426,7 @@ def _run(root, plan, bounds, stations, package, registry, budget, inventory_only
                 break
         if interrupted:
             break
+    screening_started = perf_counter()
     audit_pressure(root, reports, rows, extrema)
     precip_started = perf_counter()
     grid_integrity(root, reports)
@@ -484,7 +489,8 @@ def _run(root, plan, bounds, stations, package, registry, budget, inventory_only
         "precipitation_integrity": {"grid_cell_flags": dict(sorted(totals.items())),
                                     "point_paths": "precipitation_integrity.json"
                                     if (root / "precipitation_integrity.json").exists() else None},
-        "timing_seconds": {"precipitation_grid_integrity": round(grid_integrity_seconds, 6),
+        "timing_seconds": {"pressure_screening": round(precip_started - screening_started, 6),
+                           "precipitation_grid_integrity": round(grid_integrity_seconds, 6),
                            "precipitation_point_integrity": round(point_integrity_seconds, 6),
                            "ingestion_total": round(perf_counter() - started, 6),
                            "point_and_extrema_tables": round(perf_counter() - tables_started, 6)},

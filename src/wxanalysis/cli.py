@@ -9,10 +9,10 @@ from time import perf_counter
 
 import yaml
 
-from .discovery import discover_valid
+from .discovery import discover_leads, discover_valid
 from .pipeline import dump, excluded_pressure_levels, routes, run
 from .refs import FIELDS as ENSEMBLE_FIELDS
-from .source import discover, horizon
+from .source import horizon
 
 
 def load(directory, name):
@@ -140,12 +140,12 @@ def main():
             )
             count, errors = args.cycles, []
         else:
-            def products(lead):
-                routed, _ = routes(spec, package, registry, lead)
-                return [product for product in routed if product in spec]
-
-            found, errors = discover(spec, anchor, args.cycles, leads, products)
-            count = args.cycles
+            found, details = discover_leads(
+                spec, anchor, args.cycles, leads, package, registry,
+                strict_fields=bool(args.parameters), strict_levels=bool(args.pressure_levels),
+                lookback_hours=args.lookback_hours,
+            )
+            count, errors = args.cycles, []
         discovery[model] = {
             "requested_cycle_count": count, "cycles": [point.isoformat() for point in found],
             "errors": errors, **details,
@@ -184,6 +184,7 @@ def main():
                    args.inventory_only, args.event, coverage={
                        "discovery": discovery, "unavailable": unavailable, "valids": valids,
                        "required": required, "explicit_gaps": explicit_gaps, "expected_inventories": expected,
+                       "strict_leads": bool(args.leads),
                    }, context={
                        "discovery": discovery, "unavailable_leads": unavailable,
                        "requested_leads": [] if valids else leads, "package_name": args.package,

@@ -1,5 +1,7 @@
 # Analyzing an event with WxAnalysis
 
+Start with the [current capability guide](docs/capabilities.md). Gridded NetCDF stores decoded pressure-level values, including NOAA's below-ground values. Use the terrain-screened query or mask before scientific calculations. The guide documents the native diagnostics and moisture transport entry points.
+
 Inspect the current GitHub branch, active workflow and configuration before editing. The latest validated event is named in `published/latest.json`. For a dated event verify the event, initialization cycles, valid times and QC in its manifest before using the numbers. A partial event can be accessed from its own Actions artifact. It will not advance the validated pointer.
 
 Read station CSVs directly through GitHub when binary access is unavailable. Where authenticated artifact download and Python execution are available, load the Parquet point table and select only the relevant compressed NetCDF files and variables. Verify the units, grid-relative wind flags, pressure/native-level definitions, accumulation starts and ends, sampled coordinates, elevation and land mask. Missing values are unknown. Compare forecast hours from different cycles by valid time. Keep model guidance, observations and official forecasts identified explicitly by source.
