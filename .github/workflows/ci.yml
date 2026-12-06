@@ -11,10 +11,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
           cache: pip
-      - run: pip install '.[test]'
-      - run: python -m pytest -q
+          cache-dependency-path: requirements-lock.txt
+      - run: pip install --require-hashes --only-binary=:all: -r requirements-lock.txt
+      - run: pip install --no-deps .
+      - name: Run installed-wheel tests from outside the checkout
+        run: |
+          cd "$RUNNER_TEMP"
+          python -m pytest -q "$GITHUB_WORKSPACE/tests"
+          wxanalysis --models hrrr --exact hrrr=2026-12-05T06:00:00Z --leads 84 --output outside-check || test "$?" -eq 1
+          python -c 'import json; m=json.load(open("outside-check/manifest.json")); assert m["processing_environment"]["git_commit"] and m["processing_environment"]["lock_sha256"]'

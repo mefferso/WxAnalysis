@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=70"]
+requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,7 @@ name = "wxanalysis"
 version = "0.2.0"
 requires-python = ">=3.12"
 dependencies = [
-  "eccodes==2.50.1", "scipy>=1.12,<2", "metpy>=1.7,<2", "numpy>=2.2,<3", "pandas>=2.3,<4", "pyarrow>=20,<27",
+  "eccodes==2.50.1", "eccodeslib>=2.50,<3; platform_system != 'Windows'", "scipy>=1.12,<2", "metpy>=1.7,<2", "numpy>=2.2,<3", "pandas>=2.3,<4", "pyarrow>=20,<27",
   "xarray==2026.12.0", "h5netcdf>=1.6,<2", "h5py>=3.12,<4",
   "pyproj>=3.7,<4", "requests>=2.32.4,<3", "PyYAML>=6,<7",
 ]
@@ -20,3 +20,11 @@ wxanalysis = "wxanalysis.cli:main"
 wxanalysis-query = "wxanalysis.query:main"
 wxanalysis-verify = "wxanalysis.metar:main"
 wxanalysis-catalog = "wxanalysis.catalog:main"
+
+
+[tool.setuptools]
+packages = ["wxanalysis", "wxanalysis.defaults"]
+package-dir = {wxanalysis = "src/wxanalysis", "wxanalysis.defaults" = "config"}
+
+[tool.setuptools.package-data]
+"wxanalysis.defaults" = ["*.yaml"]

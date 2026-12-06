@@ -56,13 +56,12 @@ def test_valid_discovery_does_not_publish_missing_model(tmp_path, monkeypatch):
                         ([CYCLE] if spec["resolution_km"] == 3 else [], {"attempts": []}))
 
     def mock(root, plan, *_):
-        root.mkdir()
         return {"status": "complete", "point_rows": 1, "products": [
             {"model": "hrrr", "initialization": CYCLE.isoformat(), "valid_time": VALID.isoformat(),
              "product": "grid", "status": "complete", "available": ["temperature_2m"]}
         ]}
 
-    monkeypatch.setattr(cli, "run", mock)
+    monkeypatch.setattr("wxanalysis.pipeline._run", mock)
     assert cli.main() == 2
     manifest = json.loads((tmp_path / "run/manifest.json").read_text())
     assert [row["status"] for row in manifest["exact_coverage"]] == ["complete", "no_complete_cycle"]
@@ -212,14 +211,13 @@ def test_changed_discovery_inventory_vetoes_publication(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "discover_valid", lambda *_a, **_k: ([CYCLE], {"attempts": [attempt]}))
 
     def mock(root, plan, *_):
-        root.mkdir()
         return {"status": "complete", "point_rows": 1, "products": [
             {"model": "hrrr", "initialization": CYCLE.isoformat(), "valid_time": VALID.isoformat(),
              "product": "grid", "status": "complete", "available": ["temperature_2m"],
              "inventory_sha256": "second"}
         ]}
 
-    monkeypatch.setattr(cli, "run", mock)
+    monkeypatch.setattr("wxanalysis.pipeline._run", mock)
     assert cli.main() == 2
     manifest = json.loads((tmp_path / "run/manifest.json").read_text())
     assert manifest["products"][0]["status"] == "changed_inventory"
