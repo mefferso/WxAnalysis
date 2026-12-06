@@ -67,11 +67,22 @@ class Grid:
     def extract(self, handle):
         array = ec.codes_get_values(handle).reshape(self.shape)
         if get(handle, "missingValueManagementUsed", 0) in (1, 2):
-            ec.codes_set(handle, "missingValue", float("nan"))
-            array = ec.codes_get_values(handle).reshape(self.shape)
-            missing = get(handle, "numberOfMissing")
-            if missing is None or int(np.count_nonzero(np.isnan(array))) != missing:
+            fill = get(handle, "missingValue")
+            replacement = 1e100
+            if fill == replacement:
+                replacement = -replacement
+            # Decoded cells that follow a change to the ecCodes fill setting
+            # are encoded missing. A genuine numeric value stays the same.
+            try:
+                ec.codes_set(handle, "missingValue", float(replacement))
+                marked = ec.codes_get_values(handle).reshape(self.shape)
+                count = get(handle, "numberOfMissing")
+            finally:
+                ec.codes_set(handle, "missingValue", fill)
+            missing = (marked == replacement) & (array != replacement)
+            if int(missing.sum()) != count:
                 raise ValueError("Cannot resolve declared GRIB complex-packing missing values")
+            array[missing] = np.nan
         if get(handle, "bitmapPresent", 0):
             bitmap = ec.codes_get_array(handle, "bitmap").reshape(self.shape)
             array = np.where(bitmap, array, np.nan)

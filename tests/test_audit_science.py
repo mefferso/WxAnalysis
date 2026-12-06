@@ -86,3 +86,39 @@ def test_duplicate_inventory_match_and_geometric_wind_layers():
     assert result["bulk_shear_1000m_ms"] == pytest.approx(950 * np.hypot(.003, .001))
     with pytest.raises(ValueError, match="earth-relative"):
         storm_kinematics(p, z, z * .003, z * .001, wind_orientation="grid_relative")
+
+
+@pytest.mark.parametrize("site,lcl,lfc,el,cape,cin", [
+    ("klix", 1010.52, 946.22, 280.15, 538.05, -9.17),
+    ("koun", 933.50, None, None, 0.0, 0.0),
+])
+def test_observed_december_5_2026_sounding(site, lcl, lfc, el, cape, cin):
+    from pathlib import Path
+    import pandas as pd
+    from metpy.calc import saturation_mixing_ratio, specific_humidity_from_mixing_ratio
+    from metpy.units import units
+
+    fixture = Path(__file__).parent / "fixtures" / f"{site}_raob_20261205.csv"
+    sounding = pd.read_csv(fixture, na_values="M").dropna()
+    sounding = sounding.drop_duplicates("pressure_mb").sort_values("pressure_mb", ascending=False)
+    p = sounding.pressure_mb.to_numpy() * 100
+    t = sounding.tmpc.to_numpy() + 273.15
+    ratio = saturation_mixing_ratio(p * units.Pa, sounding.dwpc.to_numpy() * units.degC)
+    q = specific_humidity_from_mixing_ratio(ratio).m
+    result = parcel_diagnostics(p, t, q)["lowest_model_level"]
+    # References use Bolton LCL, an independent ODE for the moist adiabat, and
+    # adaptive quadrature of each sign lobe. Tolerances include discretization
+    # and the difference between Bolton's approximation and MetPy's exact LCL.
+    assert result["lcl_hpa"] == pytest.approx(lcl, abs=0.5)
+    assert result["lfc_hpa"] == (None if lfc is None else pytest.approx(lfc, abs=1.0))
+    assert result["el_hpa"] == (None if el is None else pytest.approx(el, abs=1.0))
+    assert result["cape_j_kg"] == pytest.approx(cape, abs=12 if cape else 1e-9)
+    assert result["cin_j_kg"] == pytest.approx(cin, abs=.5 if cin else 1e-9)
+
+
+def test_native_derivative_is_invariant_to_reversed_grid_axes():
+    ds, _ = lambert()
+    expected = NativeDiagnostics(ds).calculate("divergence").values
+    reversed_grid = ds.isel(x=slice(None, None, -1), y=slice(None, None, -1))
+    actual = NativeDiagnostics(reversed_grid).calculate("divergence").values
+    np.testing.assert_allclose(actual[:, ::-1, ::-1], expected, atol=1e-12, equal_nan=True)
