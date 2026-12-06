@@ -9,15 +9,14 @@ import re
 
 import pandas as pd
 
+from .completeness import publishable
 from .catalog import summarize
 from .pipeline import dump
 
 
 def publish(output, destination, artifact, run_id, run_attempt, repository, server, retention):
     manifest = json.loads((output / "manifest.json").read_text())
-    if manifest["status"] != "complete" or (manifest.get("requested_valid_times") and not (
-        manifest.get("exact_coverage") and all(r["status"] == "complete" for r in manifest["exact_coverage"])
-    )):
+    if not publishable(manifest):
         raise ValueError("Publication requires a complete dataset")
     artifact_name = f"wxanalysis-{run_id}-{run_attempt}"
     point_path = output / "points.csv"
@@ -26,7 +25,8 @@ def publish(output, destination, artifact, run_id, run_attempt, repository, serv
                "vertical_type", "vertical_level", "interval_start_hour", "wind_orientation",
                "sample_lat", "sample_lon", "sample_distance_m", "sample_land_mask",
                "model_terrain_m", "value", "qc"]
-    columns += [key for key in ("station", "product", "source", "interval_start", "interval_end",
+    columns += [key for key in ("pressure_mask", "surface_pressure_pa", "surface_pressure_source",
+                                 "surface_pressure_physical_grid_id", "station", "product", "source", "interval_start", "interval_end",
                                  "grib_mnemonic", "step_type", "precipitation_component",
                                  "native_grid_id", "sample_land_mask_grid_id",
                                  "ensemble_statistic", "ensemble_product_family", "ensemble_label", "ensemble_member_count",

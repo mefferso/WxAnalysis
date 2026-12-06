@@ -1,7 +1,9 @@
 name: Generate event dataset
 on:
   pull_request:
-    paths: ['.github/workflows/generate-dataset.yml']
+    paths: ['.github/workflows/generate-dataset.yml', 'src/**', 'config/**', 'requirements-lock.txt', 'pyproject.toml', 'setup.py']
+  schedule:
+    - cron: '27 12 * * 1,4'
   workflow_dispatch:
     inputs:
       event:
@@ -58,11 +60,11 @@ permissions:
 
 jobs:
   build:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     strategy:
       fail-fast: false
       matrix:
-        case: ${{ fromJSON(github.event_name == 'pull_request' && '["deterministic", "ensemble"]' || '["requested"]') }}
+        case: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["deterministic", "ensemble"]' || '["requested"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -71,12 +73,15 @@ jobs:
     env:
       ARTIFACT_RETENTION: ${{ vars.WXANALYSIS_RETENTION_DAYS || '30' }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
           cache: pip
-      - run: pip install .
+          cache-dependency-path: requirements-lock.txt
+      - run: |
+          pip install --require-hashes --only-binary=:all: -r requirements-lock.txt
+      - run: pip install --no-deps .
       - name: Collect and validate data
         id: collect
         env:
@@ -109,7 +114,7 @@ jobs:
               WX_INIT=$(date -u -d "@$((anchor - 6 * 3600))" +%FT%H:00Z)
               WX_MODELS=hrrr,rap,rrfs
               WX_PACKAGE=general
-              extra=(--parameters temperature_2m,dewpoint_2m,u_10m,v_10m,visibility,qpf)
+              extra=(--parameters temperature_2m,dewpoint_2m,u_10m,v_10m,visibility,qpf,temperature --pressure-levels 925,1000)
             else
               WX_INIT=$(date -u -d "@$((anchor - 8 * 3600))" +%FT%H:00Z)
               WX_MODELS=refs
@@ -173,7 +178,7 @@ jobs:
       - name: Upload event artifact
         id: artifact
         if: ${{ !cancelled() && steps.collect.outputs.status != '' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: wxanalysis-${{ github.run_id }}-${{ github.run_attempt }}${{ matrix.case != 'requested' && format('-{0}', matrix.case) || '' }}
           path: output/
@@ -181,7 +186,7 @@ jobs:
           retention-days: ${{ env.ARTIFACT_RETENTION }}
           compression-level: 1
       - name: Validate publication payload locally
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name != 'workflow_dispatch' }}
         env:
           ARTIFACT_ID: ${{ steps.artifact.outputs.artifact-id }}
         run: |
@@ -199,13 +204,16 @@ jobs:
     env:
       ARTIFACT_RETENTION: ${{ vars.WXANALYSIS_RETENTION_DAYS || '30' }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
           cache: pip
-      - run: pip install .
-      - uses: actions/download-artifact@v6
+          cache-dependency-path: requirements-lock.txt
+      - run: |
+          pip install --require-hashes --only-binary=:all: -r requirements-lock.txt
+      - run: pip install --no-deps .
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
           name: wxanalysis-${{ github.run_id }}-${{ github.run_attempt }}
           path: output/

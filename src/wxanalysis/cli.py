@@ -2,6 +2,8 @@
 
 import argparse
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+from importlib.resources import files
 from pathlib import Path
 from time import perf_counter
 
@@ -14,7 +16,8 @@ from .source import discover, horizon
 
 
 def load(directory, name):
-    return yaml.safe_load((directory / f"{name}.yaml").read_text())
+    root = files("wxanalysis.defaults") if directory is None else directory
+    return yaml.safe_load((root / f"{name}.yaml").read_text())
 
 
 def parse_utc(value):
@@ -29,7 +32,7 @@ def parse_utc(value):
 
 def args_parser():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=Path("config"))
+    parser.add_argument("--config", type=Path, help="Override the installed YAML configuration directory")
     parser.add_argument("--output", type=Path, default=Path("output"))
     parser.add_argument("--event", default="Gulf Coast forecast")
     parser.add_argument("--domain", default="regional", help="configured domain or W,S,E,N")
@@ -168,82 +171,29 @@ def main():
                         explicit_gaps[model, cycle.isoformat(), (cycle + timedelta(hours=lead)).isoformat()] = missing
                 plan.append((model, spec, cycle, lead))
     discovery_seconds = perf_counter() - discovery_started
+    expected = {
+        (model, trial["initialization"], check["valid_time"], product["product"]): product["inventory_sha256"]
+        for model, details in discovery.items()
+        for trial in details.get("attempts", ()) if trial["status"] == "selected"
+        for check in trial["checks"] for product in check["products"]
+    }
+    cfg_root = files("wxanalysis.defaults") if args.config is None else args.config
+    config_identity = {name: sha256((cfg_root / f"{name}.yaml").read_bytes()).hexdigest()
+                       for name in ("models", "parameters", "packages", "stations", "domains")}
     manifest = run(args.output, plan, bounds, stations, package, registry, args.download_mib * 1024**2,
-                   args.inventory_only, args.event)
-    manifest.update(discovery=discovery, unavailable_leads=unavailable, requested_leads=[] if valids else leads,
-                    package_name=args.package, requested_valid_times=[item.isoformat() for item in valids])
-    manifest.setdefault("timing_seconds", {})["cycle_discovery"] = round(discovery_seconds, 6)
+                   args.inventory_only, args.event, coverage={
+                       "discovery": discovery, "unavailable": unavailable, "valids": valids,
+                       "required": required, "explicit_gaps": explicit_gaps, "expected_inventories": expected,
+                   }, context={
+                       "discovery": discovery, "unavailable_leads": unavailable,
+                       "requested_leads": [] if valids else leads, "package_name": args.package,
+                       "requested_valid_times": [item.isoformat() for item in valids],
+                       "configuration_files_sha256": config_identity, "cycle_discovery_seconds": round(discovery_seconds, 6),
+                   })
     if any(entry.get("attempts") is not None for entry in discovery.values()):
         dump(args.output / "discovery.json", {
             "schema_version": 1, "package": package, "models": discovery,
         })
-    if explicit_gaps:
-        manifest["explicit_coverage_gaps"] = [
-            {"model": model, "initialization": cycle, "valid_time": valid, "unsatisfied_fields": fields}
-            for (model, cycle, valid), fields in explicit_gaps.items()
-        ]
-        if manifest["status"] in {"complete", "inventory"}:
-            manifest["status"] = "partial"
-    if valids:
-        expected_inventories = {
-            (model, trial["initialization"], check["valid_time"], product["product"]): product["inventory_sha256"]
-            for model, details in discovery.items()
-            for trial in details.get("attempts", ()) if trial["status"] == "selected"
-            for check in trial["checks"] for product in check["products"]
-        }
-        by_time = {}
-        for report in manifest["products"]:
-            identity = (report["model"], report["initialization"], report["valid_time"])
-            expected_digest = expected_inventories.get((*identity, report["product"]))
-            if expected_digest and report.get("inventory_sha256") != expected_digest and report["status"] in {
-                "complete", "inventory"
-            }:
-                report["status"] = "changed_inventory"
-                report["error"] = "NOAA inventory changed between cycle discovery and ingestion; rerun discovery"
-            by_time.setdefault(identity, []).append(report)
-        omitted = {(item["model"], item["initialization"], item["lead_hour"]) for item in unavailable}
-        exact_coverage = []
-        for model, cycle, valid in required:
-            reports = by_time.get((model, cycle, valid), [])
-            lead = int((parse_utc(valid) - parse_utc(cycle)).total_seconds() / 3600)
-            successful = [r for r in reports if r["status"] == "complete" and r.get("available")]
-            gaps = explicit_gaps.get((model, cycle, valid), [])
-            if (model, cycle, lead) in omitted:
-                status = "outside_model_horizon"
-            elif gaps:
-                status = "incomplete_requested_fields"
-            elif args.inventory_only:
-                status = "inventory" if any(r.get("inventory_fields") for r in reports) else "missing"
-                if any(r["status"] == "changed_inventory" for r in reports):
-                    status = "incomplete"
-            elif successful and all(r["status"] == "complete" or r.get("expected_limitation") for r in reports):
-                status = "complete"
-            else:
-                status = "incomplete"
-            exact_coverage.append({"model": model, "initialization": cycle, "valid_time": valid,
-                                   "lead_hour": lead, "status": status,
-                                   "products": {r["product"]: r["status"] for r in reports},
-                                   **({"unsatisfied_fields": gaps} if gaps else {})})
-        for model, entry in discovery.items():
-            for _ in range(entry["requested_cycle_count"] - len(entry["cycles"])):
-                exact_coverage.extend({"model": model, "initialization": None, "valid_time": valid.isoformat(),
-                                       "lead_hour": None, "status": "no_complete_cycle", "products": {}}
-                                      for valid in valids)
-        manifest["exact_coverage"] = exact_coverage
-        if manifest["status"] == "complete" and any(r["status"] != "complete" for r in exact_coverage):
-            manifest["status"] = "partial"
-    coverage = {(model, cycle.isoformat()) for model, _, cycle, _ in plan}
-    if manifest["status"] == "complete" and any(
-        len(entry["cycles"]) < entry["requested_cycle_count"]
-        or any((model, cycle) not in coverage for cycle in entry["cycles"])
-        for model, entry in discovery.items()
-    ):
-        manifest["status"] = "partial"
-    if args.inventory_only and any(report["status"] == "changed_inventory" for report in manifest["products"]):
-        manifest["status"] = "partial"
-    if args.inventory_only and not any(entry.get("inventory_fields") for entry in manifest["products"]):
-        manifest["status"] = "failed"
-    dump(args.output / "manifest.json", manifest)
     print(f"{manifest['status']}: {manifest['point_rows']:,} point rows")
     return {"failed": 1, "partial": 2}.get(manifest["status"], 0)
 

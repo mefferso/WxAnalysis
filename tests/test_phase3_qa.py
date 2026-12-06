@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import sys
 
@@ -73,10 +74,9 @@ def test_exact_coverage(tmp_path, monkeypatch, leads, complete, expected):
                 "products": [{**report, "status": "complete", "product": "grid", "available": {"u": []}},
                              {**report, "status": "unavailable", "product": "native", "expected_limitation": True}]
                 if complete else []}
-    results = {}
-    monkeypatch.setattr(cli, "run", mock)
-    monkeypatch.setattr(cli, "dump", lambda _, manifest: results.update(manifest))
+    monkeypatch.setattr("wxanalysis.pipeline._run", mock)
     assert cli.main() == {"complete": 0, "partial": 2, "failed": 1}[expected]
+    results = json.loads((tmp_path / "run/manifest.json").read_text())
     assert results["status"] == expected
     assert [x["status"] for x in results["exact_coverage"]] == [
         "outside_model_horizon" if lead == 51 else "complete" for lead in leads]

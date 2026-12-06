@@ -21,3 +21,11 @@ Native kinematics requires collocated terrain and earth-relative winds, or a ver
 Use `wxanalysis-query ROOT --model MODEL --initialization UTC --valid UTC --moisture-transport 1000 700 --netcdf transport.nc`. The engine integrates earth-relative qV over pressure with piecewise linear interpolation and collocated terrain screening. `--allow-partial-layer` permits a shallower contiguous layer attached to the requested top, and outputs the effective bottom pressure and sampled fraction. The layer cannot extend into unsampled air. RAP isobaric RH is [defined relative to liquid water](https://rapidrefresh.noaa.gov/RAP_var_diagnosis.html). Derived q records that phase convention. Native q does not require an RH phase assumption. Moisture flux convergence is a single-pressure-level horizontal tendency. Advection uses the `-V·∇` sign convention.
 
 Storm detections are connected native composite-reflectivity footprints. Growth above the object threshold over an existing echo above the quiet floor (20 dBZ by default) receives a sub-threshold growth candidate label. Boundary, coverage and sub-area predecessor rules continue to apply.
+
+## Installation and run status
+
+Install reproducible dependencies with `python -m pip install --require-hashes --only-binary=:all: -r requirements-lock.txt`, then install the wheel or running checkout with `python -m pip install --no-deps .`. The CLI can run outside the checkout using packaged YAML. Use `--config DIRECTORY` to override it.
+
+`pipeline.run(..., coverage=...)` writes its manifest and applies the same coverage decision as the CLI. Pass forecast obligations, skipped leads and expected inventory digests if your caller performs discovery. Processing provenance includes build commit, resolved package versions, configuration fingerprints, dependency lock identity and the ecCodes/PROJ environment. Use a committed checkout to build wheels with the exact source identity.
+
+If a run fails unexpectedly, its manifest retains completed product entries and the failure detail. Where available, salvaged point rows are identified as unvalidated. Only a complete dataset with compatible coverage and validated range identity is eligible to update the published pointer. The separate scheduled canary runs deterministic and REFS products and validates its publication payload in a temporary destination.

@@ -20,14 +20,13 @@ def test_exact_cycle_requires_explicit_fields_and_levels(tmp_path, monkeypatch, 
     valid = "2026-12-05T20:00Z"
 
     def mock(root, plan, *_args):
-        root.mkdir()
         return {"status": "complete", "point_rows": 1, "products": [
             {"model": name, "initialization": cycle.isoformat(), "valid_time": (cycle + timedelta(hours=lead)).isoformat(),
              "product": "grid", "status": "complete", "available": ["valid_field"]}
             for name, _, cycle, lead in plan
         ]}
 
-    monkeypatch.setattr(cli, "run", mock)
+    monkeypatch.setattr("wxanalysis.pipeline._run", mock)
     monkeypatch.setattr(sys, "argv", ["wxanalysis", "--models", model, "--exact", f"{model}={init}",
                         "--valid", valid, "--parameters", fields, *levels, "--output", str(tmp_path / "run")])
     assert cli.main() == 2
@@ -40,14 +39,13 @@ def test_exact_cycle_requires_explicit_fields_and_levels(tmp_path, monkeypatch, 
 
 def test_pinned_default_refs_accepts_expected_three_hour_omission(tmp_path, monkeypatch):
     def mock(root, plan, *_):
-        root.mkdir()
         return {"status": "complete", "point_rows": 1, "products": [
             {"model": name, "initialization": cycle.isoformat(), "valid_time": (cycle + timedelta(hours=lead)).isoformat(),
              "product": "ensemble_mean", "status": "complete", "available": ["refs_qpf_mean_1h"]}
             for name, _, cycle, lead in plan
         ]}
 
-    monkeypatch.setattr(cli, "run", mock)
+    monkeypatch.setattr("wxanalysis.pipeline._run", mock)
     monkeypatch.setattr(sys, "argv", ["wxanalysis", "--models", "refs", "--exact", "refs=2026-12-05T18:00Z",
                         "--valid", "2026-12-05T19:00Z", "--package", "refs", "--output", str(tmp_path / "run")])
     assert cli.main() == 0

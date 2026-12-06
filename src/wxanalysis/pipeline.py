@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 import json
 import re
+import traceback
 
 import eccodes as ec
 import numpy as np
@@ -16,6 +17,8 @@ import xarray as xr
 
 from . import __version__
 from .analysis import compare_points
+from .completeness import finalize
+from .environment import processing_environment
 from .precip_qc import ALL_ACCUMULATIONS, grid_integrity, packing_uncertainty
 from .precipitation import ACCUMULATIONS, WATER_UNITS, point_integrity
 from .provenance import physical_grid_id
@@ -329,11 +332,43 @@ def excluded_pressure_levels(spec, package):
             if name in package["parameters"] and set(package["pressure_hpa"]) - set(supported)}
 
 
-def run(root, plan, bounds, stations, package, registry, budget, inventory_only, event):
-    started = perf_counter()
+def run(root, plan, bounds, stations, package, registry, budget, inventory_only, event, *, coverage=None, context=None):
+    """Run an immutable forecast plan and write a manifest even if processing fails."""
     root.mkdir(parents=True, exist_ok=False)
-    (root / "grids").mkdir()
     reports, rows, extrema, limitations = [], [], [], []
+    plan = list(plan)
+    manifest_context = {**(context or {}), "event": event, "processing_version": __version__,
+                        "schema_version": 1, "created_at": datetime.now(UTC).isoformat(),
+                        "package": package, "bounds_west_south_east_north": bounds,
+                        "planned_samples": len(plan), "products": reports, "parameter_limitations": limitations}
+    try:
+        manifest_context["processing_environment"] = processing_environment(plan, bounds, stations, package, registry)
+        (root / "grids").mkdir()
+        manifest = _run(root, plan, bounds, stations, package, registry, budget, inventory_only, event,
+                        reports, rows, extrema, limitations)
+        manifest = finalize({**manifest_context, **manifest}, plan, inventory_only=inventory_only, **(coverage or {}))
+        dump(root / "manifest.json", manifest)
+        return manifest
+    except Exception as exc:
+        error = {"type": type(exc).__name__, "message": str(exc), "traceback": traceback.format_exc()}
+        salvage = {}
+        if rows and not (root / "points.parquet").exists():
+            try:
+                path = root / "salvaged_rows.parquet"
+                pd.DataFrame(rows).to_parquet(path, index=False)
+                salvage["unvalidated_point_rows"] = path.name
+            except Exception as salvage_error:
+                error["point_salvage_error"] = str(salvage_error)
+        manifest = {**manifest_context, "status": "failed", "point_rows": len(rows),
+                    "selected_bytes": sum(row.get("selected_bytes", 0) for row in reports),
+                    "interrupted": True, "failure": error, "salvage": salvage}
+        dump(root / "manifest.json", manifest)
+        raise
+
+
+def _run(root, plan, bounds, stations, package, registry, budget, inventory_only, event,
+         reports, rows, extrema, limitations):
+    started = perf_counter()
     remaining = [budget]
     w, s, e, n = bounds
     stations = {name: station for name, station in stations.items()
