@@ -79,7 +79,8 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: requirements-lock.txt
-      - run: pip install --require-hashes --only-binary=:all: -r requirements-lock.txt
+      - run: |
+          pip install --require-hashes --only-binary=:all: -r requirements-lock.txt
       - run: pip install --no-deps .
       - name: Collect and validate data
         id: collect
@@ -209,7 +210,8 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: requirements-lock.txt
-      - run: pip install --require-hashes --only-binary=:all: -r requirements-lock.txt
+      - run: |
+          pip install --require-hashes --only-binary=:all: -r requirements-lock.txt
       - run: pip install --no-deps .
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
