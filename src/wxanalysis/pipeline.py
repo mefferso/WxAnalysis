@@ -19,6 +19,7 @@ from .analysis import compare_points
 from .precip_qc import ALL_ACCUMULATIONS, grid_integrity, packing_uncertainty
 from .precipitation import ACCUMULATIONS, WATER_UNITS, point_integrity
 from .provenance import physical_grid_id
+from .isobaric import audit_pressure
 from .refs import FIELDS as ENSEMBLE_FIELDS, ensemble_metadata
 from .grib import Grid, fields, get, identity
 from .source import download, index, inventory_digest, object_revision, product_url, ranges, select
@@ -164,6 +165,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                         wind = {0: "earth_relative", 1: "grid_relative"}.get(
                             get(handle, "uvRelativeToGrid"), "unknown"
                         )
+                        if wind == "unknown":
+                            raise ValueError("Wind component orientation is unknown")
                     accumulation = {}
                     if name in ALL_ACCUMULATIONS:
                         encoding_keys = ("binaryScaleFactor", "decimalScaleFactor", "bitsPerValue",
@@ -176,7 +179,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                         if accumulation.get("grib_typeOfStatisticalProcessing") != 1:
                             raise ValueError("Expected statistical processing type 1 (accumulation)")
                         packing = packing_uncertainty(*(accumulation[f"grib_{key}"] for key in encoding_keys[:3]),
-                                                      packing_type=accumulation["grib_packingType"])
+                                                      packing_type=accumulation["grib_packingType"],
+                                                      compression=accumulation.get("grib_typeOfCompressionUsed"))
                         accumulation.update(precipitation_component="parameterized_convection"
                                             if name == "convective_qpf" else "total",
                                             packing_error_mm=packing, grib_offset=record.offset,
@@ -192,6 +196,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                         "grib_mnemonic": record.mnemonic, "grib_level": record.level,
                         "step_type": get(handle, "stepType"),
                         "vertical_level": level, "interval_start_hour": start,
+                        **({"parcel_definition": "NOAA model-defined surface product"}
+                           if name in {"surface_cape", "surface_cin"} else {}),
                         "interval_start": (cycle + timedelta(hours=start)).isoformat(),
                         "interval_end": valid.isoformat(), "wind_orientation": wind,
                         "derived": 0, "qc": "pass",
@@ -200,6 +206,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                     }
                     points = [{**context, **metadata, **station,
                                "value": float(values[row, col]),
+                               **({"sample_grid_index": (row, col)} if kind == "isobaricInhPa" else {}),
                                "qc": "pass" if np.isfinite(values[row, col]) else "masked"}
                               for (row, col), station in station_points]
                     table.extend(points)
@@ -304,6 +311,11 @@ def routes(spec, package, registry, lead):
             routed["surface"].append(name)
         else:
             routed["grid"].append(name)
+    if (package["pressure_hpa"] and "surface_pressure" in registry
+            and any(registry[name][1] == "pressure" for name in routed["grid"])):
+        source = routed["surface" if "surface" in spec else "grid"]
+        if "surface_pressure" not in source:
+            source.append("surface_pressure")
     if package["native_levels"]:
         routed["native"].extend(
             package.get("native_parameters", [name for name in registry if name.startswith("native_")])
@@ -375,6 +387,7 @@ def run(root, plan, bounds, stations, package, registry, budget, inventory_only,
                 break
         if interrupted:
             break
+    audit_pressure(root, reports, rows, extrema)
     precip_started = perf_counter()
     grid_integrity(root, reports)
     totals = Counter()

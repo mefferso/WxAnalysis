@@ -9,7 +9,7 @@ from metpy.units import units
 from pyproj import CRS, Proj, Transformer
 
 from .precip_qc import ALL_ACCUMULATIONS, WATER_UNITS, usable_grid
-from .provenance import physical_grid_id
+from .isobaric import IsobaricMask
 
 
 def quantity(field, target):
@@ -25,34 +25,9 @@ class NativeDiagnostics:
 
     def __init__(self, dataset, surface_pressure=None):
         self.ds = dataset
-        self.surface_pressure = None
-        self.surface_lineage = {}
-        if surface_pressure is not None:
-            self._bind_surface(surface_pressure)
-
-    def _bind_surface(self, surface):
-        if isinstance(surface, xr.Dataset):
-            field = surface["surface_pressure"]
-            lineage = surface.attrs
-            fingerprint = physical_grid_id(surface)
-        else:
-            field = surface
-            lineage = field.attrs
-            fingerprint = lineage.get("physical_grid_id")
-        for name in ("latitude", "longitude", "time", "forecast_reference_time"):
-            if name not in field.coords or not field[name].variable.equals(self.ds[name].variable):
-                raise ValueError(f"Surface pressure and native grid differ in {name}")
-        if field.name != "surface_pressure" or field.dims != ("y", "x"):
-            raise ValueError("Expected native 2-D surface pressure")
-        for name in ("model", "initialization", "valid_time"):
-            if not self.ds.attrs.get(name) or lineage.get(name) != self.ds.attrs[name]:
-                raise ValueError(f"Surface pressure provenance differs or lacks {name}")
-        if not fingerprint or fingerprint != physical_grid_id(self.ds):
-            raise ValueError("Surface pressure physical grid fingerprint differs or is missing")
-        self.surface_pressure = field
-        self.surface_lineage = {"surface_pressure_" + name: lineage[name] for name in
-                                ("model", "initialization", "valid_time", "product", "source") if name in lineage}
-        self.surface_lineage["surface_pressure_physical_grid_id"] = fingerprint
+        self.mask = IsobaricMask(dataset, surface_pressure)
+        self.surface_pressure = self.mask.pressure
+        self.surface_lineage = self.mask.lineage
 
     @cached_property
     def geometry(self):
@@ -81,14 +56,9 @@ class NativeDiagnostics:
 
     def field(self, name, unit):
         field = self.ds[name]
-        if "pressure" in field.dims:
-            if self.surface_pressure is None:
-                raise ValueError("Surface pressure is required to mask subterranean isobars")
-            pressure = quantity(self.surface_pressure, "Pa").magnitude
-            hpa = quantity(field.pressure, "hPa").magnitude
-            field = field.where(xr.DataArray(hpa, dims="pressure") * 100 <=
-                                xr.DataArray(pressure, dims=("y", "x")))
-        return quantity(field, unit)
+        if "pressure" in field.dims and self.surface_pressure is None:
+            raise ValueError("Surface pressure is required to mask subterranean isobars")
+        return quantity(self.mask.apply(field), unit)
 
     def winds(self, u_name="u", v_name="v", *, orientation="grid_relative"):
         if self.ds[u_name].dims != self.ds[v_name].dims:
@@ -114,10 +84,15 @@ class NativeDiagnostics:
             magnitude[..., -edge_width:, :] = np.nan
             magnitude[..., :, :edge_width] = np.nan
             magnitude[..., :, -edge_width:] = np.nan
+        humidity_meta = {}
+        if "specific_humidity" in inputs or "relative_humidity" in inputs:
+            humidity_meta = ({"humidity_source": "NOAA native SPFH", "humidity_phase": "not_applicable"}
+                             if "specific_humidity" in inputs else
+                             {"humidity_source": "derived from NOAA RH and temperature", "humidity_phase": "liquid"})
         return xr.DataArray(
             magnitude, coords=field.coords, dims=field.dims, name=name,
             attrs={"units": str(values.units), "method": method, "derived": 1, "grid_mapping": "crs",
-                   "source_parameters": ",".join(inputs), **self.surface_lineage,
+                   "source_parameters": ",".join(inputs), **self.surface_lineage, **humidity_meta,
                    **{key: self.ds.attrs[key] for key in
                       ("model", "initialization", "valid_time", "source") if key in self.ds.attrs}},
         )
@@ -144,7 +119,10 @@ class NativeDiagnostics:
         e = mp.vapor_pressure(self.pressure, mp.mixing_ratio_from_specific_humidity(q))
         e = units.Quantity(np.where(e.magnitude > 0, e.magnitude, np.nan), e.units)
         dew = mp.dewpoint(e)
-        return mp.equivalent_potential_temperature(self.pressure, t, dew), tuple(
+        theta_e = mp.equivalent_potential_temperature(self.pressure, t, dew)
+        theta = mp.potential_temperature(self.pressure, t)
+        theta_e = np.where(q.m == 0, theta.m, theta_e.m) * units.K
+        return theta_e, tuple(
             dict.fromkeys(("temperature", *moisture_sources))
         )
 
@@ -202,31 +180,56 @@ class NativeDiagnostics:
             value = -mp.divergence(q * u, q * v, **geometry)
         else:
             raise ValueError(f"Unsupported diagnostic {name}")
+        if name.endswith("_advection"):
+            method += "; tendency -V dot gradient, positive adds the advected quantity at this pressure level"
+        if name == "moisture_flux_convergence":
+            method += "; single-pressure-level horizontal specific humidity flux convergence, -div(q V)"
         margin = 2 if name == "vorticity_advection" else 1
         return self.result(value, "u", name, inputs, method, edge_width=margin)
 
-    def layer_moisture_transport(self, bottom_hpa, top_hpa):
-        """Integrate q times earth-relative wind over a sampled pressure layer."""
-        if bottom_hpa <= top_hpa:
-            raise ValueError("Pressure layer must be specified bottom to top")
+    def layer_moisture_transport(self, bottom_hpa, top_hpa, *, allow_partial=False):
+        """Integrate qV dp/g over supported intervals, without terrain extrapolation."""
         levels = quantity(self.ds.pressure, "hPa").magnitude
-        if bottom_hpa not in levels or top_hpa not in levels or np.any(np.diff(levels) >= 0):
-            raise ValueError("Exact layer boundaries and descending pressure coordinates are required")
-        use = (levels <= bottom_hpa) & (levels >= top_hpa)
+        if (not np.isfinite([bottom_hpa, top_hpa]).all() or bottom_hpa <= top_hpa
+                or np.any(np.diff(levels) >= 0) or not levels[-1] <= top_hpa < levels[0]):
+            raise ValueError("Expected a descending pressure grid bracketing the layer top")
+        if not allow_partial and bottom_hpa > levels[0]:
+            raise ValueError("The pressure grid does not bracket the requested layer bottom")
         q, sources = self.humidity
         winds = self.winds(orientation="earth_relative")
-        template = self.ds.isel(pressure=np.flatnonzero(use)[0], drop=True)
+        # The intervals are clipped in pressure and the enclosing samples must both be usable.
+        high, low = levels[:-1], levels[1:]
+        lower = np.minimum(high, bottom_hpa)
+        upper = np.maximum(low, top_hpa)
+        use = lower > upper
+        lower, upper, high, low = (arr[use, None, None] for arr in (lower, upper, high, low))
+        i = np.flatnonzero(use)
+        u, v = ((q * wind).to("m/s").m for wind in winds)
+        supported = np.isfinite([u[i], u[i + 1], v[i], v[i + 1]]).all(axis=0)
+        depth = np.sum(np.where(supported, lower - upper, 0), axis=0)
+        at_top = np.any(supported & (upper == top_hpa), axis=0)
+        bottom = np.max(np.where(supported, lower, -np.inf), axis=0)
+        coherent = at_top & (depth > 0) & np.isclose(depth, bottom - top_hpa)
+        if not allow_partial:
+            coherent &= np.isclose(bottom, bottom_hpa)
+        template = self.ds.isel(pressure=0, drop=True).drop_vars("surface_pressure", errors="ignore")
         transport = NativeDiagnostics(template)
         transport.surface_lineage = self.surface_lineage
         output = {}
-        for name, wind in zip(("eastward", "northward"), winds, strict=True):
-            plume = (q * wind).to("m/s").magnitude[use]
-            transport_value = -np.trapezoid(plume, x=levels[use] * 100, axis=0) / 9.80665
+        for name, flux in zip(("eastward", "northward"), (u, v), strict=True):
+            gradient = (flux[i] - flux[i + 1]) / (high - low)
+            mean = flux[i + 1] + gradient * (0.5 * (lower + upper) - low)
+            value = np.sum(np.where(supported, mean * (lower - upper), 0), axis=0) * 100 / 9.80665
             output[name] = transport.result(
-                transport_value * units("kg/m/s"), "u", f"{name}_moisture_transport",
+                np.where(coherent, value, np.nan) * units("kg/m/s"), "u", f"{name}_moisture_transport",
                 ("u", "v", "surface_pressure", *sources),
-                f"Trapezoidal integral of q times {name} wind dp/g, {bottom_hpa}–{top_hpa} hPa",
+                f"Piecewise linear qV dp/g, requested {bottom_hpa}–{top_hpa} hPa, no extrapolation",
             )
+        output["effective_bottom_pressure"] = template.u.copy(data=np.where(coherent, bottom, np.nan))
+        output["effective_bottom_pressure"].attrs = {"units": "hPa"}
+        output["sampled_layer_fraction"] = template.u.copy(
+            data=np.where(coherent, depth / (bottom_hpa - top_hpa), np.nan))
+        output["sampled_layer_fraction"].attrs = {"units": "1"}
         return xr.Dataset(output)
 
 
@@ -239,8 +242,11 @@ def precipitation_window_mean_rate(accumulation):
         raise ValueError("Expected a QPF accumulation in water-equivalent units")
     if accumulation.attrs.get("ensemble_statistic"):
         raise ValueError("A derived rate requires verified compatible accumulation definitions")
-    start = datetime.fromisoformat(accumulation.attrs["interval_start"])
-    end = datetime.fromisoformat(accumulation.attrs["interval_end"])
+    try:
+        start = datetime.fromisoformat(accumulation.attrs["interval_start"])
+        end = datetime.fromisoformat(accumulation.attrs["interval_end"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("Expected explicit ISO precipitation interval bounds") from exc
     hours = (end - start).total_seconds() / 3600
     if hours <= 0:
         raise ValueError("Expected a positive accumulation interval")

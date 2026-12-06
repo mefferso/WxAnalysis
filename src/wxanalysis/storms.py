@@ -12,6 +12,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from .diagnostics import NativeDiagnostics
+from .isobaric import IsobaricMask
 from .precip_qc import WATER_UNITS, usable_grid
 from .provenance import physical_grid_id
 
@@ -23,9 +24,10 @@ class StormConfig:
     maximum_speed_ms: float = 30
     cadence_hours: float = 1
     maximum_gap_hours: float = 1
+    quiet_echo_floor_dbz: float = 20
 
     def __post_init__(self):
-        if not math.isfinite(self.threshold_dbz) or any(
+        if not math.isfinite(self.quiet_echo_floor_dbz) or not math.isfinite(self.threshold_dbz) or any(
             not math.isfinite(value) or value <= 0 for value in (
                 self.minimum_area_km2, self.maximum_speed_ms, self.cadence_hours, self.maximum_gap_hours
             )
@@ -170,6 +172,8 @@ def track_echoes(datasets, config=StormConfig(), *, corridor=None):
             if not adjacent:
                 event = "initial_frame" if previous is None else "coverage_gap"
             elif not parents:
+                child["previous_footprint_max_dbz"] = float(np.nanmax(previous["reflectivity"][cells])) if (
+                    np.isfinite(previous["reflectivity"][cells]).any()) else None
                 observable = np.min(previous["edge"][cells]) > motion
                 if child["near_boundary"] or not observable:
                     event = "boundary_entry_or_coverage_gain_candidate"
@@ -184,6 +188,9 @@ def track_echoes(datasets, config=StormConfig(), *, corridor=None):
                     event = "redevelopment_candidate"
                 elif np.all(previous["quiet"][cells]):
                     event = "local_initiation_candidate"
+                elif (child["previous_footprint_max_dbz"] is not None
+                      and child["previous_footprint_max_dbz"] < config.threshold_dbz):
+                    event = "sub_threshold_growth_candidate"
                 else:
                     event = "unassociated_growth_candidate"
             elif len(parents) > 1:
@@ -207,7 +214,8 @@ def track_echoes(datasets, config=StormConfig(), *, corridor=None):
         penultimate = previous
         previous = {"time": time, "labels": labels, "objects": current, "edge": edge_distance,
                     "sub_area_distance": sub_area_distance,
-                    "quiet": valid & (reflectivity < config.threshold_dbz)}
+                    "reflectivity": reflectivity,
+                    "quiet": valid & (reflectivity < min(config.threshold_dbz, config.quiet_echo_floor_dbz))}
     return tracks
 
 
@@ -277,7 +285,7 @@ def _vertical_identity(field):
 
 def matched_quiet_environment(histories, environments, *, anchor, bounds, variables,
                               history_hours=2, buffer_km=20, sample_km=15, echo_dbz=20,
-                              rain_mm=0.254, minimum_fraction=0.5, minimum_samples=10):
+                              rain_mm=0.254, minimum_fraction=0.5, minimum_samples=10, surfaces=None):
     """Sample one equal-area lattice after intersecting every model's buffered quiet history."""
     if (not histories or set(histories) != set(environments) or history_hours < 1
             or not 0 <= minimum_fraction <= 1 or minimum_samples < 1
@@ -354,13 +362,19 @@ def matched_quiet_environment(histories, environments, *, anchor, bounds, variab
                 quiet &= ndimage.distance_transform_edt(~active, sampling=spacing) > buffer_km * 1000
             local &= quiet.ravel()[ix]
         selected = {}
+        mask = None
         metadata[model] = {}
         for name in variables:
             field = env[name]
             if field.dims != ("y", "x"):
                 raise ValueError("Environmental variables must be selected to a single horizontal level")
-            sampled = field.values.ravel()[ix]
             identity, method = verticals[model][name]
+            if identity["reference"] == "isobaric":
+                if mask is None:
+                    mask = IsobaricMask(env, (surfaces or {}).get(model))
+                field = mask.apply(field.assign_coords(pressure=identity["level"]))
+                method = {**method, "pressure_mask": field.attrs["pressure_mask"], **mask.lineage}
+            sampled = field.values.ravel()[ix]
             metadata[model][name] = {"units": field.attrs.get("units"),
                                      "wind_orientation": field.attrs.get("wind_orientation"),
                                      "vertical_identity": identity, "vertical_provenance": method}

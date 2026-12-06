@@ -10,52 +10,100 @@ def profile(pressure_pa, temperature_k, specific_humidity, height_m=None):
     p, t, q = (np.asarray(v, dtype=float) for v in (pressure_pa, temperature_k, specific_humidity))
     if (p.ndim != 1 or p.size < 4 or p.shape != t.shape or p.shape != q.shape
             or not np.isfinite([p, t, q]).all() or np.any(np.diff(p) >= 0)
-            or np.any(p <= 0) or np.any(t <= 0) or np.any((q <= 0) | (q >= 1))):
+            or np.any(p <= 0) or np.any(t <= 0) or np.any((q < 0) | (q >= 1))):
         raise ValueError("Expected a finite, continuous pressure-descending profile in Pa, K, kg/kg")
-    td = mp.dewpoint(mp.vapor_pressure(p * units.Pa, mp.mixing_ratio_from_specific_humidity(q)))
+    # Zero vapor pressure has no finite dewpoint. Keep that limit for depression
+    # while using specific humidity directly for buoyancy.
+    vapor = mp.vapor_pressure(p * units.Pa, mp.mixing_ratio_from_specific_humidity(q)).to("Pa").m
+    td = np.full(p.shape, -np.inf)
+    wet = vapor > 0
+    td[wet] = mp.dewpoint(vapor[wet] * units.Pa).to("K").m
     z = None if height_m is None else np.asarray(height_m, dtype=float)
     if z is not None and (z.shape != p.shape or not np.isfinite(z).all() or np.any(np.diff(z) <= 0)):
         raise ValueError("Height must be finite and strictly increasing on the same levels")
-    return p * units.Pa, t * units.K, td.to("K"), z
+    return p * units.Pa, t * units.K, td * units.K, z
+
+
+def buoyancy_integrals(p_pa, virtual_excess_k, lcl_pa):
+    """Integrate signed virtual buoyancy lobes in log-pressure coordinates."""
+    p = np.asarray(p_pa)
+    x = np.log(p[0] / p)
+    b = np.asarray(virtual_excess_k)
+    result = {"cape_j_kg": 0.0, "cin_j_kg": 0.0, "lfc_hpa": None, "el_hpa": None, "open_top": False}
+    if lcl_pa is None or lcl_pa <= p[-1]:
+        return result
+    lcl_x = max(0.0, float(np.log(p[0] / lcl_pa)))
+    # Split all crossing intervals before integrating so each segment has one sign.
+    cross = np.flatnonzero(b[:-1] * b[1:] < 0)
+    crossing_x = x[cross] - b[cross] * np.diff(x)[cross] / np.diff(b)[cross]
+    nodes = np.unique(np.r_[x, lcl_x, crossing_x])
+    excess = np.interp(nodes, x, b)
+    excess[np.searchsorted(nodes, crossing_x)] = 0
+    work = 287.04749 * 0.5 * (excess[:-1] + excess[1:]) * np.diff(nodes)
+    free = np.flatnonzero((nodes[:-1] >= lcl_x) & (work > 0))
+    if not free.size:
+        return result
+    start, last = free[[0, -1]]
+    result.update(cape_j_kg=float(work[free].sum()),
+                  cin_j_kg=float(np.minimum(work[:start], 0).sum()),
+                  lfc_hpa=float(p[0] * np.exp(-nodes[start]) / 100))
+    if last == len(work) - 1 and excess[-1] > 0:
+        result["open_top"] = True
+    else:
+        result["el_hpa"] = float(p[0] * np.exp(-nodes[last + 1]) / 100)
+    return result
+
+
+def _lift(p, t, q, start_t, start_q):
+    if start_q == 0:
+        return {"lcl_hpa": None, **buoyancy_integrals(p.m, np.zeros(p.shape), None)}
+    initial_ratio = mp.mixing_ratio_from_specific_humidity(start_q)
+    start_td = mp.dewpoint(mp.vapor_pressure(p[0], initial_ratio)).to("K")
+    lcl, _ = mp.lcl(p[0], start_t, start_td)
+    lcl = min(lcl, p[0])
+    # Add the condensation level to both paths before finding buoyancy crossings.
+    use_p = p
+    if p[-1] < lcl < p[0]:
+        use_p = np.unique(np.r_[p.m, lcl.m])[::-1] * units.Pa
+    log_p = np.log(p.m[::-1])
+    env_t = np.interp(np.log(use_p.m), log_p, t.m[::-1]) * units.K
+    env_q = np.interp(np.log(use_p.m), log_p, q[::-1])
+    ascent = mp.parcel_profile(use_p, start_t, start_td)
+    parcel_ratio = np.where(use_p >= lcl, initial_ratio.m,
+                            mp.saturation_mixing_ratio(use_p, ascent).m) * units.dimensionless
+    parcel_tv = mp.virtual_temperature(ascent, parcel_ratio)
+    env_tv = mp.virtual_temperature(env_t, mp.mixing_ratio_from_specific_humidity(env_q))
+    return {"lcl_hpa": float(lcl.m / 100),
+            **buoyancy_integrals(use_p.m, (parcel_tv - env_tv).to("K").m, lcl.m)}
 
 
 def parcel_diagnostics(pressure_pa, temperature_k, specific_humidity):
-    """CAPE/CIN and bracketing levels for lowest, 100-hPa mixed and 300-hPa MU parcels."""
-    p, t, td, _ = profile(pressure_pa, temperature_k, specific_humidity)
+    """Compute three parcels using one virtual-buoyancy path per parcel."""
+    raw = [np.asarray(v, dtype=float) for v in (pressure_pa, temperature_k, specific_humidity)]
+    if raw[0].ndim != 1 or any(v.shape != raw[0].shape for v in raw):
+        raise ValueError("Expected pressure, temperature and humidity on the same profile")
+    gaps = np.flatnonzero(~np.isfinite(raw).all(axis=0))
+    stop = int(gaps[0]) if gaps.size else len(raw[0])
+    p, t, td, _ = profile(*(v[:stop] for v in raw))
+    q = raw[2][:stop]
     if p[0] - p[-1] < 300 * units.hPa:
         raise ValueError("Parcel selection requires at least 300 hPa of continuous profile depth")
-    result = {}
-    for label in ("lowest_model_level", "mixed_100hpa", "most_unstable_300hpa"):
-        if label == "lowest_model_level":
-            use_p, use_t, use_td = p, t, td
-            start_t, start_td = t[0], td[0]
-        elif label == "mixed_100hpa":
-            source_p, start_t, start_td = mp.mixed_parcel(p, t, td, depth=100 * units.hPa)
-            above = p < p[0] - 100 * units.hPa
-            use_p = units.Quantity(np.r_[source_p.to("Pa").m, p[above].m], "Pa")
-            use_t = units.Quantity(np.r_[start_t.to("K").m, t[above].m], "K")
-            use_td = units.Quantity(np.r_[start_td.to("K").m, td[above].m], "K")
-        else:
-            _, start_t, start_td, idx = mp.most_unstable_parcel(p, t, td, depth=300 * units.hPa)
-            use_p, use_t, use_td = p[idx:], t[idx:], td[idx:]
-        ascent = mp.parcel_profile(use_p, start_t, start_td)
-        cape, cin = mp.cape_cin(use_p, use_t, use_td, ascent, which_lfc="bottom", which_el="top")
-        lcl, _ = mp.lcl(use_p[0], start_t, start_td)
-        parcel_mixing = np.where(
-            use_p > lcl, mp.saturation_mixing_ratio(use_p[0], start_td).m,
-            mp.saturation_mixing_ratio(use_p, ascent).m,
-        ) * units.dimensionless
-        env_virtual = mp.virtual_temperature_from_dewpoint(use_p, use_t, use_td)
-        parcel_virtual = mp.virtual_temperature(ascent, parcel_mixing)
-        lfc, _ = mp.lfc(use_p, env_virtual, use_td, parcel_virtual, dewpoint_start=start_td, which="bottom")
-        el, _ = mp.el(use_p, env_virtual, use_td, parcel_virtual, which="top")
-        result[label] = {
-            "source_pressure_hpa": use_p[0].to("hPa").m,
-            "cape_j_kg": cape.to("J/kg").m, "cin_j_kg": cin.to("J/kg").m,
-            "lcl_hpa": lcl.to("hPa").m, "lfc_hpa": lfc.to("hPa").m, "el_hpa": el.to("hPa").m,
-            "open_top": bool(np.isfinite(lfc.m) and not np.isfinite(el.m)),
-        }
-    return result
+    theta = mp.potential_temperature(p, t)
+    mixing = mp.mixing_ratio_from_specific_humidity(q)
+    mixed_theta, mixed_ratio = mp.mixed_layer(p, theta, mixing, depth=100 * units.hPa)
+    mixed_t = mp.temperature_from_potential_temperature(p[0], mixed_theta)
+    mixed_q = mp.specific_humidity_from_mixing_ratio(mixed_ratio).m
+    theta_e = theta.m.copy()
+    wet = q > 0
+    theta_e[wet] = mp.equivalent_potential_temperature(p[wet], t[wet], td[wet]).m
+    mu = int(np.argmax(np.where(p >= p[0] - 300 * units.hPa, theta_e, -np.inf)))
+    selections = {"lowest_model_level": (0, t[0], q[0]), "mixed_100hpa": (0, mixed_t, mixed_q),
+                  "most_unstable_300hpa": (mu, t[mu], q[mu])}
+    return {
+        name: {"source_pressure_hpa": float(p[i].m / 100), "profile_truncated": bool(gaps.size),
+               "profile_top_hpa": float(p[-1].m / 100), **_lift(p[i:], t[i:], q[i:], start_t, start_q)}
+        for name, (i, start_t, start_q) in selections.items()
+    }
 
 
 def boundary_layer(pressure_pa, temperature_k, specific_humidity, height_m, *, depression_k=0.5):
@@ -67,7 +115,7 @@ def boundary_layer(pressure_pa, temperature_k, specific_humidity, height_m, *, d
     saturation_top = int(np.count_nonzero(np.cumprod(d <= depression_k))) - 1
     inversion_top = int(np.count_nonzero(np.cumprod(np.diff(t.m) > 0)))
     return {
-        "lowest_dewpoint_depression_k": d[0],
+        "lowest_dewpoint_depression_k": float(d[0]) if np.isfinite(d[0]) else None,
         "saturation_depth_sampled_m": z[saturation_top] - z[0] if saturation_top >= 0 else 0.0,
         "saturation_open_top": saturation_top == len(z) - 1,
         "inversion_depth_sampled_m": z[inversion_top] - z[0],
@@ -76,29 +124,41 @@ def boundary_layer(pressure_pa, temperature_k, specific_humidity, height_m, *, d
     }
 
 
-def storm_kinematics(pressure_pa, height_agl_m, u_east_ms, v_north_ms):
+def storm_kinematics(pressure_pa, height_agl_m, u_east_ms, v_north_ms, *, wind_orientation="earth_relative"):
     """Bunkers right/left motion, bulk shear and right-mover SRH over sampled AGL layers."""
+    if wind_orientation != "earth_relative":
+        raise ValueError("Kinematic diagnostics require earth-relative vector components")
     p, z, u, v = (np.asarray(a, dtype=float) for a in (pressure_pa, height_agl_m, u_east_ms, v_north_ms))
     if (p.ndim != 1 or p.size < 4 or not p.shape == z.shape == u.shape == v.shape
             or not np.isfinite([p, z, u, v]).all() or np.any(np.diff(p) >= 0)
-            or np.any(np.diff(z) <= 0) or z[0] < 0 or z[0] > 50 or z[-1] - z[0] < 6000):
-        raise ValueError("Require a continuous native sounding from within 50 m AGL through 6 km above its first level")
+            or np.any(p <= 0) or np.any(np.diff(z) <= 0) or z[0] < 0 or z[0] > 50 or z[-1] < 6000):
+        raise ValueError("Require a continuous native sounding from within 50 m AGL through 6 km AGL")
     height = (z - z[0]) * units.m
     u, v = u * units("m/s"), v * units("m/s")
-    right, left, mean = mp.bunkers_storm_motion(p * units.Pa, u, v, height)
-    result = {"right_motion_ms": right.m.tolist(), "left_motion_ms": left.m.tolist(),
-              "mean_motion_ms": mean.m.tolist(), "layer_bottom_agl_m": float(z[0])}
+    # Bunkers and SRH use height relative to the first observation. Clip their
+    # endpoints to actual AGL heights and identify the unresolved surface portion.
+    motions = None
+    if z[-1] - z[0] >= 6000:
+        motions = mp.bunkers_storm_motion(p * units.Pa, u, v, height)
+    right, left, mean = motions if motions is not None else (None, None, None)
+    result = {"right_motion_ms": None if right is None else right.m.tolist(),
+              "left_motion_ms": None if left is None else left.m.tolist(),
+              "mean_motion_ms": None if mean is None else mean.m.tolist(),
+              "layer_bottom_agl_m": float(z[0]), "wind_orientation": wind_orientation,
+              "bunkers_layer_agl_m": None if motions is None else [float(z[0]), float(z[0] + 6000)]}
     for top in (1000, 3000, 6000):
-        du, dv = mp.bulk_shear(p * units.Pa, u, v, height=height, depth=top * units.m)
+        depth = (top - z[0]) * units.m
+        du = (np.interp(top, z, u.m) - u.m[0]) * u.units
+        dv = (np.interp(top, z, v.m) - v.m[0]) * v.units
         result[f"bulk_shear_{top}m_ms"] = np.hypot(du, dv).m
-        if top <= 3000:
-            _, _, srh = mp.storm_relative_helicity(height, u, v, top * units.m,
+        if top <= 3000 and right is not None:
+            _, _, srh = mp.storm_relative_helicity(height, u, v, depth,
                                                    storm_u=right[0], storm_v=right[1])
             result[f"right_srh_{top}m_m2s2"] = srh.m
     return result
 
 
-def diagnose_native_column(points, *, station, model, initialization, valid_time):
+def diagnose_native_column(points, *, station, model, initialization, valid_time, grid=None):
     """Calculate parcel and fog metrics with model/cycle/site provenance."""
     rows = points.loc[
         points.station.eq(station) & points.model.eq(model) &
@@ -119,7 +179,52 @@ def diagnose_native_column(points, *, station, model, initialization, valid_time
     if not np.array_equal(column.index, np.arange(1, len(column) + 1)):
         raise ValueError("A consecutive native profile starting at level 1 is required")
     p, t, q, z = (column[name].to_numpy() for name in fields)
-    return {"station": station, "model": model, "initialization": initialization, "valid_time": valid_time,
-            **locations.iloc[0].to_dict(), "native_levels": len(column), "derived": True,
-            "source_parameters": fields, "method": "See docs/diagnostics.md for parcel and inversion methods",
-            "parcel": parcel_diagnostics(p, t, q), "boundary_layer": boundary_layer(p, t, q, z)}
+    result = {"station": station, "model": model, "initialization": initialization, "valid_time": valid_time,
+              **locations.iloc[0].to_dict(), "native_levels": len(column), "derived": True,
+              "source_parameters": fields, "method": "See docs/capabilities.md for parcel and column methods",
+              "parcel": parcel_diagnostics(p, t, q)}
+    try:
+        result["boundary_layer"] = boundary_layer(p, t, q, z)
+    except ValueError as exc:
+        result["boundary_layer_unavailable"] = str(exc)
+    try:
+        result["kinematics"] = _native_kinematics(rows, selected, column.index, p, z, grid)
+    except ValueError as exc:
+        result["kinematics_unavailable"] = str(exc)
+    return result
+
+
+def _native_kinematics(rows, selected, levels, p, z, grid):
+    fields = ["native_u", "native_v"]
+    winds = rows[rows.parameter.isin(fields)]
+    location = ["sample_lat", "sample_lon", "source"]
+    if (winds.empty or len(winds[location].drop_duplicates()) != 1
+            or not winds[location].iloc[0].equals(selected[location].iloc[0])
+            or set(winds.units) != {"m s**-1"}):
+        raise ValueError("Need collocated native winds in m/s")
+    vectors = winds.pivot(index="vertical_level", columns="parameter", values="value").reindex(
+        index=levels, columns=fields)
+    u, v = vectors.to_numpy().T
+    if "model_terrain_m" not in winds or winds.model_terrain_m.nunique(dropna=False) != 1:
+        raise ValueError("Need collocated model terrain for AGL heights")
+    terrain = winds.model_terrain_m.iloc[0]
+    orientations = set(winds.wind_orientation)
+    if orientations == {"grid_relative"} and grid is not None:
+        from pyproj import CRS, Proj
+
+        for key in ("model", "initialization", "valid_time"):
+            if grid.attrs.get(key) != winds.iloc[0][key]:
+                raise ValueError("Wind rotation grid has incompatible forecast lineage")
+        lon, lat = winds.sample_lon.iloc[0], winds.sample_lat.iloc[0]
+        if not np.any((grid.latitude.values == lat) & (grid.longitude.values == lon)):
+            raise ValueError("Wind rotation grid lacks the native sample location")
+        if "native_grid_id" not in winds or not any(
+            "native_grid_id" in field.attrs and set(winds.native_grid_id) == {field.attrs["native_grid_id"]}
+            for field in grid.data_vars.values()
+        ):
+            raise ValueError("Wind rotation requires the same documented GRIB grid")
+        gamma = -np.deg2rad(Proj(CRS.from_cf(grid.crs.attrs)).get_factors(lon, lat).meridian_convergence)
+        u, v = u * np.cos(gamma) - v * np.sin(gamma), u * np.sin(gamma) + v * np.cos(gamma)
+    elif orientations != {"earth_relative"}:
+        raise ValueError("Need confirmed earth-relative winds or the native grid to rotate the components")
+    return storm_kinematics(p, z - terrain, u, v)

@@ -176,6 +176,8 @@ def select(records, parameters, levels, cycle, lead):
                     continue
             elif record.period != (f"{lead} hour fcst") and not (lead == 0 and record.period == "anl"):
                 continue
+            if record in selected:
+                raise ValueError(f"Ambiguous GRIB index match at {record.offset}: {selected[record]} and {name}")
             selected[record] = name
     return selected
 
