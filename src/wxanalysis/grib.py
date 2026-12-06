@@ -66,6 +66,12 @@ class Grid:
 
     def extract(self, handle):
         array = ec.codes_get_values(handle).reshape(self.shape)
+        if get(handle, "missingValueManagementUsed", 0) in (1, 2):
+            ec.codes_set(handle, "missingValue", float("nan"))
+            array = ec.codes_get_values(handle).reshape(self.shape)
+            missing = get(handle, "numberOfMissing")
+            if missing is None or int(np.count_nonzero(np.isnan(array))) != missing:
+                raise ValueError("Cannot resolve declared GRIB complex-packing missing values")
         if get(handle, "bitmapPresent", 0):
             bitmap = ec.codes_get_array(handle, "bitmap").reshape(self.shape)
             array = np.where(bitmap, array, np.nan)
@@ -119,17 +125,15 @@ def identity(handle, record, codes, cycle, lead):
         expected = {"mb": "isobaricInhPa", "hybrid level": "hybrid", "m above ground": "heightAboveGround"}
         if (kind, level) != (expected[match[2]], int(match[1])):
             raise ValueError(f"Unexpected GRIB level {kind}/{level} for {record.level}")
-    elif record.level == "surface" and kind != "surface":
-        raise ValueError(f"Expected surface, got {kind}")
-    elif record.level.startswith("entire atmosphere") and kind not in {"atmosphere", "atmosphereSingleLayer",
-                                                                         "entireAtmosphere"}:
-        raise ValueError(f"Expected entire atmosphere, got {kind}")
+    elif record.level in {"entire atmosphere", "entire atmosphere (considered as a single layer)"}:
+        if kind not in {"atmosphere", "atmosphereSingleLayer", "entireAtmosphere"}:
+            raise ValueError(f"Expected entire atmosphere, got {kind}")
     else:
-        type_by_label = {"mean sea level": "meanSea", "cloud ceiling": "cloudCeiling",
+        type_by_label = {"surface": "surface", "mean sea level": "meanSea", "cloud ceiling": "cloudCeiling",
                          "low cloud layer": "lowCloudLayer", "middle cloud layer": "middleCloudLayer",
                          "high cloud layer": "highCloudLayer", "1000-0 m above ground": "heightAboveGroundLayer"}
-        if record.level in type_by_label and kind != type_by_label[record.level]:
-            raise ValueError(f"GRIB level {kind} differs from {record.level}")
+        if record.level not in type_by_label or kind != type_by_label[record.level]:
+            raise ValueError(f"Unverified GRIB level {kind} for {record.level}")
         if record.level == "1000-0 m above ground":
             if get(handle, "bottomLevel") != 0 or get(handle, "topLevel") != 1000:
                 raise ValueError("Expected 0–1 km SRH layer")
@@ -139,6 +143,8 @@ def identity(handle, record, codes, cycle, lead):
             "accum", int(interval[1]), int(interval[2]),
         ):
             raise ValueError(f"GRIB accumulation differs from {record.period}")
+    elif (record.period != f"{lead} hour fcst" and not (lead == 0 and record.period == "anl")) or get(handle, "stepType") != "instant":
+        raise ValueError(f"Expected instantaneous GRIB data for {record.period}")
     return kind, level, int(interval[1]) if interval else lead
 
 

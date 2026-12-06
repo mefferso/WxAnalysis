@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from .precip_qc import (
-    ACCUMULATIONS, ALL_ACCUMULATIONS, BLOCKED, ENSEMBLE_ACCUMULATIONS, STATUS, WATER_UNITS,
+    ACCUMULATIONS, ALL_ACCUMULATIONS, BLOCKED, ENSEMBLE_ACCUMULATIONS, ROUNDING_MM, STATUS, WATER_UNITS,
     Window, assess, ensemble_integrity_status, total_paths, unverified_rap_window,
 )
 
@@ -150,11 +150,18 @@ def convective_partition(table):
     blocked = rows[rows.precipitation_qc.isin(BLOCKED)].set_index(keys).index
     veto = amounts.index.isin(blocked)
     valid = amounts.total.gt(0) & amounts.parameterized.ge(0) & amounts.parameterized.le(amounts.total) & ~veto
+    packing = rows.get("packing_error_mm", pd.Series(np.nan, index=rows.index))
+    tolerances = rows.assign(packing=packing).pivot(index=keys, columns="parameter", values="packing")
+    tolerances = tolerances.reindex(columns=sorted(ACCUMULATIONS)).sum(axis=1, min_count=2) + 2 * ROUNDING_MM
+    above = amounts.parameterized - amounts.total
+    within = (amounts.total.ge(0) & above.gt(0) & above.le(tolerances) & ~veto)
     amounts["status"] = "invalid_amounts"
     amounts.loc[amounts.total.eq(0) & amounts.parameterized.eq(0), "status"] = "zero_total"
     amounts.loc[amounts.total.isna(), "status"] = "missing_total"
     amounts.loc[amounts.parameterized.isna(), "status"] = "missing_parameterized"
     amounts.loc[valid, "status"] = "matched"
+    amounts.loc[within, "status"] = "within_packing_uncertainty"
+    amounts["packing_tolerance_mm"] = tolerances
     amounts.loc[veto, "status"] = "accumulation_integrity_veto"
     amounts["fraction"] = amounts.parameterized.where(valid) / amounts.total.where(valid)
     amounts["residual"] = (amounts.total - amounts.parameterized).where(valid)

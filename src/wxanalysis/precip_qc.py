@@ -33,9 +33,13 @@ BLOCKED_FLAGS = frozenset(STATUS[name] for name in BLOCKED)
 ROUNDING_MM = 0.01
 
 
-def packing_uncertainty(binary_scale, decimal_scale, bits_per_value, packing_type="grid_simple"):
+def packing_uncertainty(binary_scale, decimal_scale, bits_per_value, packing_type="grid_simple", *, compression=None):
     """Use a full GRIB quantization increment unless the field is encoded as constant."""
-    if bits_per_value == 0 and packing_type in {"grid_simple", "grid_jpeg"}:
+    if packing_type not in {"grid_simple", "grid_complex", "grid_complex_spatial_differencing", "grid_ccsds"} and not (
+        packing_type == "grid_jpeg" and compression == 0
+    ):
+        raise ValueError(f"No verified source quantization bound for {packing_type} compression {compression}")
+    if bits_per_value == 0 and packing_type in {"grid_simple", "grid_jpeg", "grid_ccsds"}:
         return 0.0
     return math.ldexp(1.0, binary_scale) * 10.0 ** -decimal_scale
 

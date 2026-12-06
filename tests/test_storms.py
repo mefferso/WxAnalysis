@@ -226,3 +226,11 @@ def test_sub_area_successor_requires_observable_motion_envelope():
     node, = track_echoes([a, clear], cfg)
     assert node["end_event"] == "dissipation_candidate"
     assert "sub_area_successors" not in node
+
+
+def test_preexisting_30_dbz_echo_is_growth_candidate():
+    a, b = frame(1), frame(2, [(4, 4)])
+    a.reflectivity.values[4, 4] = 30
+    result = track_echoes([a, b], StormConfig(minimum_area_km2=3, maximum_speed_ms=1))[0]
+    assert result["start_event"] == "sub_threshold_growth_candidate"
+    assert result["previous_footprint_max_dbz"] == 30

@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from .isobaric import IsobaricMask, usable_points
 from .precip_qc import ALL_ACCUMULATIONS, BLOCKED, usable_grid
 from .precipitation import point_integrity, point_intervals
 
@@ -23,7 +24,7 @@ def open_grid(root, model, initialization, lead, *, product="grid"):
     return xr.open_dataset(Path(root) / "grids" / f"{model}-{stamp}-f{lead:03d}{suffix}.nc")
 
 
-def points_at(table, station, *, parameter=None, native_profile=False, raw_precip=False):
+def points_at(table, station, *, parameter=None, native_profile=False, raw_precip=False, raw_pressure=False):
     subset = table[table.station.eq(station)]
     if native_profile:
         subset = subset[subset.vertical_type.eq("hybrid")]
@@ -32,12 +33,13 @@ def points_at(table, station, *, parameter=None, native_profile=False, raw_preci
     if not raw_precip and subset.parameter.isin(ALL_ACCUMULATIONS).any():
         subset, _ = point_integrity(subset)
         subset.loc[subset.precipitation_qc.isin(BLOCKED), "value"] = np.nan
-    return subset.sort_values(["valid_time", "initialization", "vertical_level"])
+    return usable_points(subset, raw=raw_pressure).sort_values(["valid_time", "initialization", "vertical_level"])
 
 
 def compare_points(table, parameter):
     """Align by station, valid time, level, units, and accumulation interval."""
-    rows = table[table.parameter.eq(parameter) & table.value.notna()]
+    rows = usable_points(table[table.parameter.eq(parameter)])
+    rows = rows[rows.value.notna()]
     if parameter in ALL_ACCUMULATIONS:
         rows, _ = point_integrity(rows)
         rows = rows[~rows.precipitation_qc.isin(BLOCKED)]
@@ -57,12 +59,18 @@ def compare_points(table, parameter):
 
 def first_threshold(table, parameter, threshold, *, duration_hours=None):
     """First sampled exceedance. For accumulation, specify window hours and inspect status."""
-    rows = table[table.parameter.eq(parameter)]
+    rows = usable_points(table[table.parameter.eq(parameter)])
     keys = ["model", "initialization", "station", "vertical_type", "vertical_level", "units"]
     if parameter not in ALL_ACCUMULATIONS:
         if duration_hours is not None:
             raise ValueError("Window duration applies only to accumulations")
-        return rows[rows.value.ge(threshold)].sort_values("valid_time").drop_duplicates(keys)
+        rows = rows.sort_values("valid_time").copy()
+        rows["previous_sample_time"] = rows.valid_time.where(np.isfinite(rows.value)).groupby(
+            [rows[key] for key in keys], dropna=False).transform(lambda times: times.ffill().shift())
+        result = rows[rows.value.ge(threshold)].drop_duplicates(keys).copy()
+        result["threshold_status"] = np.where(result.previous_sample_time.notna(),
+                                              "interval_censored", "first_usable_sample")
+        return result
     if duration_hours is None or not np.isfinite(duration_hours) or duration_hours <= 0:
         raise ValueError("An explicit positive accumulation duration_hours is required")
     if not np.isfinite(threshold):
@@ -102,7 +110,7 @@ def dewpoint_depression(table):
     return (aligned.temperature_2m - aligned.dewpoint_2m).rename("dewpoint_depression_k").reset_index()
 
 
-def difference(left, right, variable):
+def difference(left, right, variable, *, left_surface=None, right_surface=None):
     """Subtract fields on an identical native grid and valid time."""
     if not left.time.variable.equals(right.time.variable):
         raise ValueError("Valid times differ")
@@ -125,6 +133,9 @@ def difference(left, right, variable):
         if a.attrs.get("ensemble_statistic") or b.attrs.get("ensemble_statistic"):
             raise ValueError("Ensemble accumulation difference requires verified compatible definitions")
         a, b = a.where(usable_grid(a)), b.where(usable_grid(b))
+    if "pressure" in a.dims or a.attrs.get("vertical_type") in {"isobaricInhPa", "isobaricInPa"}:
+        a = IsobaricMask(left, left_surface).apply(a)
+        b = IsobaricMask(right, right_surface).apply(b)
     return (a - b).assign_attrs(units=a.attrs["units"], derived=1)
 
 
