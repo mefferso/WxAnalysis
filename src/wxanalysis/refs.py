@@ -66,5 +66,10 @@ def ensemble_metadata(handle, name, values, *, source):
             or get(handle, "typeOfGeneratingProcess") != 4
             or np.nanmin(values) < 0 or np.nanmax(values) > 100):
         raise ValueError("Unexpected REFS point probability threshold, process or values")
+    members = get(handle, "numberOfForecastsInEnsemble")
+    if isinstance(members, int) and 0 < members < 255:
+        metadata["ensemble_member_count"] = members
+    else:
+        metadata["ensemble_member_count_status"] = "not_encoded"
     return "%", {**metadata, "threshold": field.threshold,
                  "threshold_operator": "<", "threshold_units": field.underlying_units}
