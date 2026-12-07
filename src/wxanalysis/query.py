@@ -34,6 +34,12 @@ def main():
     mode.add_argument("--native-diagnostics", action="store_true", help="Return parcel and available wind diagnostics")
     mode.add_argument("--severe-profile", action="store_true", help="Add severe diagnostics to a native profile")
     mode.add_argument("--moisture-transport", nargs=2, type=float, metavar=("BOTTOM_HPA", "TOP_HPA"))
+    mode.add_argument("--grid-diagnostic", choices=[
+        "frontogenesis", "q_vectors", "isentropic_ascent", "vertical_moisture_flux_pressure",
+        "vertical_moisture_flux_geometric", "pressure_lapse_rate",
+    ])
+    parser.add_argument("--theta", type=float, help="Target isentropic surface in K")
+    parser.add_argument("--lapse-layer", nargs=2, type=int, metavar=("BOTTOM_HPA", "TOP_HPA"))
     parser.add_argument("--allow-partial-layer", action="store_true")
     args = parser.parse_args()
     for field in ("initialization", "valid"):
@@ -46,10 +52,10 @@ def main():
             except ValueError as exc:
                 parser.error(f"Expected an ISO timestamp with UTC offset for {field}: {exc}")
             setattr(args, field, stamp.astimezone(UTC).isoformat())
-    if args.netcdf and (args.station or not (args.parameter or args.moisture_transport) or args.netcdf.exists()):
+    if args.netcdf and (args.station or not (args.parameter or args.moisture_transport or args.grid_diagnostic) or args.netcdf.exists()):
         parser.error("--netcdf requires a gridded parameter and a new destination")
     manifest = json.loads((args.root / "manifest.json").read_text())
-    if args.native_diagnostics or args.severe_profile or args.moisture_transport:
+    if args.native_diagnostics or args.severe_profile or args.moisture_transport or args.grid_diagnostic:
         if not (args.model and args.initialization and args.valid):
             parser.error("Diagnostics require --model, --initialization and --valid")
         try:
@@ -155,10 +161,25 @@ def _diagnostic(args, manifest):
             print(json.dumps(result, default=lambda value: value.item(), allow_nan=False))
             return
         if grid is None or args.netcdf is None or args.station:
-            raise ValueError("Moisture transport requires a matching grid and a new --netcdf output")
+            raise ValueError("A gridded diagnostic requires a matching grid and a new --netcdf output")
         surface = match_surface(stack, args.root, products, product, grid)
-        result = NativeDiagnostics(grid, surface).layer_moisture_transport(
-            *args.moisture_transport, allow_partial=args.allow_partial_layer)
+        engine = NativeDiagnostics(grid, surface)
+        name = args.grid_diagnostic
+        if name == "q_vectors":
+            result = engine.q_vectors()
+        elif name == "isentropic_ascent" and args.theta is not None:
+            result = engine.isentropic_ascent(args.theta)
+        elif name == "pressure_lapse_rate" and args.lapse_layer is not None:
+            result = engine.pressure_lapse_rate(*args.lapse_layer).to_dataset()
+        elif name == "frontogenesis":
+            result = engine.calculate(name).to_dataset()
+        elif name and name.startswith("vertical_moisture_flux_"):
+            result = engine.vertical_moisture_flux(name.rsplit("_", 1)[1]).to_dataset()
+        elif name:
+            raise ValueError("Specify --theta for isentropic ascent or --lapse-layer for lapse rate")
+        else:
+            result = engine.layer_moisture_transport(
+                *args.moisture_transport, allow_partial=args.allow_partial_layer)
         result = result.assign(crs=grid.crs).assign_attrs(grid.attrs)
         result.to_netcdf(args.netcdf, engine="h5netcdf")
 

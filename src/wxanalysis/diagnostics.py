@@ -5,11 +5,12 @@ from functools import cached_property
 import metpy.calc as mp
 import numpy as np
 import xarray as xr
+from metpy.constants import Rd, g
 from metpy.units import units
 from pyproj import CRS, Proj, Transformer
 
 from .precip_qc import ALL_ACCUMULATIONS, WATER_UNITS, usable_grid
-from .isobaric import IsobaricMask
+from .isobaric import IsobaricMask, KEYS
 
 
 def quantity(field, target):
@@ -56,6 +57,9 @@ class NativeDiagnostics:
 
     def field(self, name, unit):
         field = self.ds[name]
+        for key in (*KEYS, "physical_grid_id"):
+            if key in field.attrs and field.attrs[key] != self.ds.attrs.get(key):
+                raise ValueError(f"{name} has incompatible {key} provenance")
         if "pressure" in field.dims and self.surface_pressure is None:
             raise ValueError("Surface pressure is required to mask subterranean isobars")
         return quantity(self.mask.apply(field), unit)
@@ -166,6 +170,11 @@ class NativeDiagnostics:
                     value = absolute
                 else:
                     value = mp.advection(absolute, u=u, v=v, **geometry)
+        elif name == "frontogenesis":
+            inputs += ("temperature",)
+            theta = mp.potential_temperature(self.pressure, self.field("temperature", "K"))
+            value = mp.frontogenesis(theta, u, v, **geometry).to("K/m/s")
+            method += "; Petterssen 2-D kinematic frontogenesis, positive strengthens the theta gradient"
         elif name == "temperature_advection":
             inputs += ("temperature",)
             value = mp.advection(self.field("temperature", "K"), u=u, v=v, **geometry)
@@ -186,6 +195,121 @@ class NativeDiagnostics:
             method += "; single-pressure-level horizontal specific humidity flux convergence, -div(q V)"
         margin = 2 if name == "vorticity_advection" else 1
         return self.result(value, "u", name, inputs, method, edge_width=margin)
+
+    def q_vectors(self):
+        """Unnormalized Q-vector forcing from geopotential-height geostrophic wind."""
+        geometry, _ = self.geometry
+        lat = self.ds.latitude.values * units.degree
+        if np.any(np.abs(lat.m) < 10):
+            raise ValueError("Geostrophic forcing requires latitudes at least 10 degrees from the equator")
+        z = self.field("height", "m")
+        u, v = mp.geostrophic_wind(z, latitude=lat, **geometry)
+        temp = self.field("temperature", "K")
+        qx, qy = mp.q_vector(u, v, temp, self.pressure.to("Pa"), **geometry)
+        convergence = -mp.divergence(qx, qy, **geometry)
+        inputs = ("height", "temperature", "surface_pressure")
+        method = "MetPy Lambert finite differences; geostrophic wind; Q = -(Rd/p) grad(Vg) dot grad(T)"
+        return xr.Dataset({
+            name: self.result(value, "temperature", name, inputs, method + "; " + definition,
+                              edge_width=edge)
+            for name, value, edge, definition in (
+                ("q_vector_grid_x", qx, 2, "positive along projected x"),
+                ("q_vector_grid_y", qy, 2, "positive along projected y"),
+                ("q_vector_convergence", convergence, 3, "positive is -div(Q), consistent with QG ascent forcing"),
+            )
+        })
+
+    def vertical_moisture_flux(self, coordinate):
+        """Upward vapor mass flux per unit horizontal area at native pressure samples."""
+        q, sources = self.humidity
+        if coordinate == "pressure":
+            field = self.field("omega", "Pa/s")
+            flux = -q * field / g
+            method = "Hydrostatic pressure-coordinate vertical vapor flux -q omega/g; positive upward"
+            inputs = ("omega",)
+        elif coordinate == "geometric":
+            w = self.field("vertical_velocity", "m/s")
+            tv = mp.virtual_temperature(self.field("temperature", "K"),
+                                        mp.mixing_ratio_from_specific_humidity(q))
+            flux = self.pressure / (Rd * tv) * q * w
+            method = "Geometric Eulerian vertical vapor mass flux rho q w; positive upward"
+            inputs = ("vertical_velocity", "temperature")
+        else:
+            raise ValueError("Expected pressure or geometric vertical-motion coordinate")
+        name = f"vertical_moisture_flux_{coordinate}"
+        return self.result(flux.to("kg/m**2/s"), "temperature", name,
+                           (*dict.fromkeys((*inputs, *sources)), "surface_pressure"), method)
+
+    def isentropic_ascent(self, theta_k):
+        """Interpolate unique stable crossings and diagnose steady adiabatic ascent."""
+        if not np.isfinite(theta_k) or theta_k <= 0:
+            raise ValueError("Isentropic target must be a positive finite temperature in K")
+        geometry, _ = self.geometry
+        pressure = self.pressure.to("Pa")
+        if pressure.shape[0] < 2 or np.any(np.diff(pressure.m, axis=0) >= 0):
+            raise ValueError("Isentropic interpolation requires descending pressure levels")
+        t = self.field("temperature", "K")
+        theta = mp.potential_temperature(pressure, t).m
+        finite = np.isfinite(theta)
+        # Any missing level above the first usable level would hide additional crossings.
+        gap = np.any(np.maximum.accumulate(finite, axis=0) & ~finite, axis=0)
+        low, high = theta[:-1], theta[1:]
+        up = (low <= theta_k) & (theta_k < high)
+        down = (high <= theta_k) & (theta_k < low)
+        plateau = ((low == theta_k) & (high == theta_k)).any(axis=0)
+        use = (up.sum(axis=0) == 1) & (down.sum(axis=0) == 0) & ~gap & ~plateau
+        index = np.argmax(up, axis=0)[None, ...]
+        take = lambda values, levels=0: np.take_along_axis(values, index + levels, axis=0)[0]
+        lower, upper = take(theta), take(theta, 1)
+        fraction = (theta_k - lower) / np.where(use, upper - lower, np.nan)
+        p = np.exp(np.log(pressure.m[index[0], 0, 0]) + fraction *
+                   np.log(pressure.m[index[0] + 1, 0, 0] / pressure.m[index[0], 0, 0])) * units.Pa
+
+        def project(values):
+            lower, upper = take(values.m), take(values.m, 1)
+            return (lower + fraction * (upper - lower)) * values.units
+
+        u, v = map(project, self.winds())
+        q, sources = self.humidity
+        q = project(q)
+        dx, dy = mp.geospatial_gradient(p, **geometry)
+        ascent = -(u * dx + v * dy)
+        template = NativeDiagnostics(self.ds.isel(pressure=0, drop=True))
+        template.surface_lineage = self.surface_lineage
+        method = ("Unique stable theta crossing; linear interpolation in theta, pressure in log(p); "
+                  "steady adiabatic estimate -V dot grad(p) on theta, positive toward lower pressure")
+        inputs = tuple(dict.fromkeys(("temperature", "u", "v", "surface_pressure", *sources)))
+        output = {
+            "isentropic_pressure": (p, 0),
+            "isentropic_ascent": (ascent.to("Pa/s"), 1),
+            "isentropic_specific_humidity": (q, 0),
+            "isentropic_vapor_transport_grid_x": ((q * u).to("m/s"), 0),
+            "isentropic_vapor_transport_grid_y": ((q * v).to("m/s"), 0),
+        }
+        return xr.Dataset({
+            name: template.result(value, "temperature", name, inputs, method, edge_width=edge)
+            .assign_attrs(isentropic_level_k=theta_k)
+            for name, (value, edge) in output.items()
+        })
+
+    def pressure_lapse_rate(self, bottom_hpa, top_hpa):
+        """Compute a two-surface environmental lapse rate with terrain screening."""
+        if bottom_hpa <= top_hpa:
+            raise ValueError("Lapse rate requires bottom pressure greater than top pressure")
+        levels = self.pressure.to("hPa").m[:, 0, 0]
+        if not {bottom_hpa, top_hpa} <= set(levels):
+            raise ValueError("Both lapse-rate pressure surfaces must be sampled")
+        lower, upper = [int(np.flatnonzero(levels == level)[0]) for level in (bottom_hpa, top_hpa)]
+        t, z = self.field("temperature", "K"), self.field("height", "km")
+        depth = z[upper] - z[lower]
+        safe_depth = np.where(depth.m > 0, depth.m, np.nan) * units.km
+        rate = (t[lower] - t[upper]) / safe_depth
+        template = NativeDiagnostics(self.ds.isel(pressure=lower, drop=True))
+        template.surface_lineage = self.surface_lineage
+        return template.result(rate, "temperature", "pressure_lapse_rate",
+                               ("temperature", "height", "surface_pressure"),
+                               "Two-surface environmental lapse rate (Tbottom–Ttop)/(ztop–zbottom)").assign_attrs(
+                                   layer_bottom_hpa=bottom_hpa, layer_top_hpa=top_hpa)
 
     def layer_moisture_transport(self, bottom_hpa, top_hpa, *, allow_partial=False):
         """Integrate qV dp/g over supported intervals, without terrain extrapolation."""

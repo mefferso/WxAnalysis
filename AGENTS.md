@@ -25,3 +25,5 @@ Report expected evolution, timing and geography, model and cycle differences, ph
 - Read `precipitation_qc` and the manifest's precipitation integrity records before comparing or summing native precipitation. Use `accumulation_total` to compare exact same-lineage paths and retain a veto when they conflict. See [Phase 4.1 precipitation integrity](docs/phase4-1-precipitation.md) for source findings and validation.
 
 - Use [Phase 5 severe diagnostics](docs/phase5-severe.md) for exact-layer UH, 0–3 km CAPE and opt-in native-point severe diagnostics.
+
+- Use [Phase 5 native-grid forcing](docs/phase5-forcing.md) for frontogenesis, Q vectors, isentropic ascent, vapor flux and pressure-layer lapse rates.
