@@ -27,3 +27,38 @@ wxanalysis-query sounding --model hrrr --station KASD --initialization 2026-12-0
 ```
 
 Compare UH maxima on equal windows and exact valid times. For tornadic supercells, examine sampled inflow base, buoyancy, shear, SRH and convective mode together. Compare the location and evolution of UH footprints with reflectivity to distinguish discrete from line-embedded rotation. For elevated initiation, compare sampled inflow height against the inversion and use the moisture and forcing upstream of the initiation area.
+
+## Native effective diagnostics and RRFS package
+
+The fields below use native model postprocessing and validated GRIB codes. HRRR wrfprs and RAP awp130pgrb also provide EFHL, CANGLE and PLPL in the same labelled coordinates. The other entries are available from RRFS 2dfld. The same identifiers are available at stations and on the native grid, except the derived shear magnitude is a gridded query.
+
+| Field | Native level | Units and interpretation |
+|---|---|---|
+| effective_srh_native | Surface-labelled EFHL | Effective storm-relative helicity, m² s⁻² |
+| effective_bulk_shear_u_native, effective_bulk_shear_v_native | UESH and VESH at the level-of-free-convection code | Native effective shear vector components in knots, from inflow base to the model's 50% equilibrium-level reference |
+| effective_bulk_shear_native_magnitude | Collocated UESH and VESH | Derived vector magnitude in knots. Requires a common source object, grid and orientation. |
+| effective_right_motion_u_native, effective_right_motion_v_native | UEID and VEID at the level-of-free-convection code | Model-native effective Bunkers right motion in knots |
+| critical_angle_native | CANGLE, 0–500 m AGL | Native critical angle in degrees |
+| dcape_native_0_400hpa | DCAPE, 400–0 hPa offset above ground | Model-native DCAPE in J kg⁻¹. The separate sounding calculation uses MetPy's 700–500 hPa source search. |
+| parcel_source_pressure_native_mu255 | PLPL, 255–0 hPa offset above ground | Native lifted parcel source pressure in Pa. Do not infer its AGL height from a standard atmosphere. |
+
+The wind and stability nomenclature and units follow the [NCEP momentum table](https://www.nco.ncep.noaa.gov/pmb/docs/grib2/grib2_doc/grib2_table4-2-0-2.shtml) and [stability table](https://www.nco.ncep.noaa.gov/pmb/docs/grib2/grib2_doc/grib2_table4-2-0-7.shtml). Ingestion retains wind orientation. Native model diagnostics and WxAnalysis calculations should be compared after inspecting the respective parcel, motion and layer conventions.
+
+```sh
+wxanalysis --models rrfs --package rrfs_severe --exact rrfs=2026-12-06T00:00Z --leads 6 --output rrfs-severe
+wxanalysis-query rrfs-severe --model rrfs --initialization 2026-12-06T00:00Z --valid 2026-12-06T06:00Z --grid-diagnostic native_effective_shear_magnitude --netcdf rrfs-ebs.nc
+```
+
+The sounding kinematics include right-mover SRH from the lowest sampled wind level to 500 m AGL. Read the reported layer bottom before comparing this to an exact 0–500 m product. An exact ground-rooted fixed-layer STP, storm-relative inflow winds, independent 0–1 km CAPE, and convective temperature are not exposed by these queries. The available native sounding starts above terrain and the point method does not extend through an unmeasured surface interval.
+
+## Independent profile comparison
+
+The December 6, 2026 00 UTC f06 HRRR KASD sounding gave 10.9–1126.1 m AGL for the sampled effective inflow layer, 133.13 m² s⁻² effective SRH, 18.33 m s⁻¹ effective bulk shear, right STP 0.422, and right SCP 2.283. From the same input profile SHARPpy at commit 357a14e87b65 found an effective layer of 1010.81–793.98 hPa. WxAnalysis found 1010.81–889.20 hPa. Independently comparing SRH with identical layer bounds and Bunkers motion reduced the KASD difference below 0.001 m² s⁻². Computing the two composites in SHARPpy with those same ingredients reproduced the STP and SCP results to within 0.000004. The KNEW output showed the same distinction between method-dependent inflow bounds and matching composite arithmetic.
+
+DCAPE was 939.83 J kg⁻¹ for WxAnalysis at KASD and 805.36 J kg⁻¹ for SHARPpy. This comparison spans different downdraft-source definitions. The WxAnalysis result also matched its direct MetPy computation. HRRR KASD and KLIX mapped to the same cell and count as one independent spatial sample.
+
+In the same live RRFS f06 case the targeted 12-field package selected 13.84 MB of NOAA GRIB messages. The EBS magnitude was finite on all 14,475 sampled domain cells and ranged from about 8.4 to 27.4 kt. The smaller three-field HRRR hourly-UH/CAPE case selected about 1.14 MB. In contrast, the 50-level HRRR sounding case selected about 420 MB, dominated by hybrid messages. Retrieve a native sounding for parcel and hodograph questions, and use the native 2-D diagnostic package when its model definitions answer the question.
+
+The 00 UTC RAP f06 native sounding at KPAH provides an elevated contrast. The lowest model-level parcel had no computed CAPE, the 100-hPa mixed parcel had 74 J kg⁻¹, and the MU parcel had 674 J kg⁻¹. The sampled inflow began near 453 m AGL, above the surface-attached 2.8 K inversion over the lowest 283 m. This supports an elevated parcel interpretation in that model column. In a convective initiation inquiry, use the separate forcing and moisture diagnostics to test whether ascent could lift that elevated source and where it intersects upstream boundaries.
+
+To reproduce that sample, use the soundings package with --models rap, --exact rap=2026-12-06T00:00Z, --leads 6 and --point KPAH,37.06,-88.77,125 on a domain that includes the station. Query the resulting artifact at 06 UTC with --severe-profile.

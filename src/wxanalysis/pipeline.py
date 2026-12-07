@@ -47,6 +47,22 @@ def grid_signature(handle):
     return fingerprint
 
 
+# NCEP local parameter tables supply units where ecCodes lacks a mapping.
+NATIVE_LOCAL_UNITS = {
+    "effective_srh_native": "m**2 s**-2",
+    "effective_bulk_shear_u_native": "kt",
+    "effective_bulk_shear_v_native": "kt",
+    "effective_right_motion_u_native": "kt",
+    "effective_right_motion_v_native": "kt",
+    "critical_angle_native": "degree",
+    "dcape_native_0_400hpa": "J kg**-1",
+}
+NATIVE_EFFECTIVE_VECTORS = {
+    "effective_bulk_shear_u_native", "effective_bulk_shear_v_native",
+    "effective_right_motion_u_native", "effective_right_motion_v_native",
+}
+
+
 def product_selections(spec, parameters, levels):
     """Use the same field and vertical-level rules for discovery and decode."""
     levels = dict(levels)
@@ -174,11 +190,13 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                     if name in ACCUMULATIONS and units not in WATER_UNITS:
                         raise ValueError(f"Invalid accumulation units {units}")
                     if units == "unknown":
+                        units = NATIVE_LOCAL_UNITS.get(name, units)
+                    if units == "unknown":
                         raise ValueError("Unknown units for configured parameter")
                     if name == "reflectivity" and units == "dB":
                         units = "dBZ"
                     wind = ""
-                    if name in {"u", "v", "u_10m", "v_10m", "native_u", "native_v"}:
+                    if name in ({"u", "v", "u_10m", "v_10m", "native_u", "native_v"} | NATIVE_EFFECTIVE_VECTORS):
                         wind = {0: "earth_relative", 1: "grid_relative"}.get(
                             get(handle, "uvRelativeToGrid"), "unknown"
                         )

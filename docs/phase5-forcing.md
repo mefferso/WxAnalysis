@@ -13,7 +13,7 @@ The inputs are the same model, initialization, valid time and physical grid. All
 
 Q vectors use geostrophic wind calculated from geopotential height and local Coriolis parameter. Starting from MetPy's projection-correct gradient, components use −(Rd/p) times the corresponding column of the wind-gradient tensor dotted with ∇T. Diagnostics retain two interior guard points for Q and three for convergence. They describe balanced, synoptic-scale forcing; interpret raw native-resolution structures with that scale assumption.
 
-Isentropic interpolation uses log pressure and linear interpolation in θ within one adjacent, above-ground pair. Temperature gaps above the first usable level and ambiguous or neutral crossings withhold values. Vapor quantities also require both bracketing wind or humidity samples as applicable. RAP's RH-derived humidity uses saturation with respect to liquid water in the existing engine. Use dense pressure sampling in the boundary layer and report the spacing.
+Isentropic interpolation uses log pressure and linear interpolation in θ within one adjacent, above-ground pair. Missing temperatures above ground and ambiguous or neutral crossings withhold values. The top sampled θ endpoint is excluded. Vapor quantities also require both bracketing wind or humidity samples as applicable. RAP's RH-derived humidity uses saturation with respect to liquid water in the existing engine. Use dense pressure sampling in the boundary layer and report the spacing.
 
 ```sh
 wxanalysis --models hrrr --package synoptic --parameters surface_pressure,temperature,height,u,v,omega,relative_humidity,specific_humidity --leads 6 --output forcing

@@ -181,6 +181,7 @@ def identity(handle, record, codes, cycle, lead):
                          "low cloud layer": "lowCloudLayer", "middle cloud layer": "middleCloudLayer",
                          "high cloud layer": "highCloudLayer", "cloud base": "cloudBase",
                          "0C isotherm": "isothermZero",
+                         "level of free convection": "freeConvection",
                          "highest tropospheric freezing level": "highestTroposphericFreezing",
                          "lowest level of the wet bulb zero": "lowestLevelWetBulb0"}
         if record.level not in type_by_label or kind != type_by_label[record.level]:

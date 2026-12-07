@@ -25,3 +25,7 @@ wxanalysis-query winter --model hrrr --initialization 2026-12-06T00:00Z --valid 
 ```
 
 December 6 00 UTC f06 live NOAA ranges decoded over the Gulf Coast. The RRFS KNEW native sample yielded a 2-m wet bulb of 294.17 K. HRRR pressure-level freezing crossings resolved over 50,316 cells in the forcing domain. RAP Great Lakes ranges decoded all four local categorical codes and yielded up to 0.00272 m of 0–6 h snowfall. Synthetic tests cover multiple and absent crossings, exact soil-depth validation, snowfall window selection, gaps and incompatible wet-bulb samples.
+
+For RRFS, the opt-in field **water_temperature_surface** retains WTMP in K. Retrieve it with skin_temperature and land_mask from the same cycle and valid time to test the land–water gradient. Interpret WTMP on water cells and use observed SST for absolute-temperature verification.
+
+A December 6, 2026 00 UTC HRRR fog sequence illustrated different persistence across the coast. Sampled KASD visibility was 200, 900 and 12,700 m at 06, 08 and 12 UTC. KGPT was 100, 100 and 300 m at those times and KNEW exceeded 12,000 m throughout. At 06 UTC the 2-m dewpoint depression was about 0.33 K at KASD and 0.08 K at KGPT. These are model grid samples. The evolution motivates checking station observations and along-flow moisture, skin temperature, cloud base and mixing before assigning a dissipation mechanism.

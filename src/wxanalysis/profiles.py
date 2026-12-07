@@ -146,7 +146,7 @@ def storm_kinematics(pressure_pa, height_agl_m, u_east_ms, v_north_ms, *, wind_o
               "mean_motion_ms": None if mean is None else mean.m.tolist(),
               "layer_bottom_agl_m": float(z[0]), "wind_orientation": wind_orientation,
               "bunkers_layer_agl_m": None if motions is None else [float(z[0]), float(z[0] + 6000)]}
-    for top in (1000, 3000, 6000):
+    for top in (500, 1000, 3000, 6000):
         depth = (top - z[0]) * units.m
         du = (np.interp(top, z, u.m) - u.m[0]) * u.units
         dv = (np.interp(top, z, v.m) - v.m[0]) * v.units
