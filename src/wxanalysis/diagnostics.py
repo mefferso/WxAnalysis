@@ -311,6 +311,44 @@ class NativeDiagnostics:
                                "Two-surface environmental lapse rate (Tbottom–Ttop)/(ztop–zbottom)").assign_attrs(
                                    layer_bottom_hpa=bottom_hpa, layer_top_hpa=top_hpa)
 
+    def freezing_levels(self):
+        """Return freezing crossings within the sampled above-ground pressure profile."""
+        p = self.pressure.to("Pa").m
+        if p.shape[0] < 2 or np.any(np.diff(p, axis=0) >= 0):
+            raise ValueError("Freezing levels require descending pressure samples")
+        t = self.field("temperature", "degC").m
+        z = self.field("height", "m").m
+        sp = self.surface_pressure.values
+        expected = np.isfinite(sp) & (sp > 0) & (p <= sp)
+        finite = np.isfinite(t) & np.isfinite(z)
+        pair = finite[:-1] & finite[1:]
+        depth = z[1:] - z[:-1]
+        complete = (np.sum(expected, axis=0) >= 2) & ~np.any(expected & ~finite, axis=0)
+        complete &= ~np.any(pair & (depth <= 0), axis=0)
+        plateau = pair & (t[:-1] == 0) & (t[1:] == 0)
+        complete &= ~plateau.any(axis=0)
+        crossing = pair & ((t[:-1] < 0) & (t[1:] > 0) | (t[:-1] > 0) & (t[1:] < 0))
+        fraction = -t[:-1] / np.where(crossing, t[1:] - t[:-1], np.nan)
+        crossings = np.where(crossing, z[:-1] + fraction * depth, np.nan)
+        exact = np.where(finite & (t == 0), z, np.nan)
+        samples = np.concatenate((crossings, exact), axis=0)
+        count = np.isfinite(samples).sum(axis=0)
+        lowest = np.where(np.isfinite(samples), samples, np.inf).min(axis=0)
+        highest = np.where(np.isfinite(samples), samples, -np.inf).max(axis=0)
+        method = ("Adjacent-sample 0 C crossings, linear in geopotential height; "
+                  "finite zero crossings counted once, plateaus and incomplete columns masked")
+        template = NativeDiagnostics(self.ds.isel(pressure=0, drop=True))
+        template.surface_lineage = self.surface_lineage
+        values = {
+            "freezing_crossing_count": np.where(complete, count, np.nan) * units.dimensionless,
+            "freezing_crossing_lowest_msl": np.where(complete & (count > 0), lowest, np.nan) * units.m,
+            "freezing_crossing_highest_msl": np.where(complete & (count > 0), highest, np.nan) * units.m,
+        }
+        return xr.Dataset({
+            name: template.result(value, "temperature", name, ("temperature", "height", "surface_pressure"), method)
+            for name, value in values.items()
+        })
+
     def layer_moisture_transport(self, bottom_hpa, top_hpa, *, allow_partial=False):
         """Integrate qV dp/g over supported intervals, without terrain extrapolation."""
         levels = quantity(self.ds.pressure, "hPa").magnitude
