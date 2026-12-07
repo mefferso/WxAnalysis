@@ -37,3 +37,12 @@ Set `WXANALYSIS_RANGE_CACHE_DIR` to a local-disk directory to enable verified GR
 Ingestion always retrieves a fresh inventory and probes the current object revision. An ingestion that uses cached bytes rechecks the origin revision before accepting the product. A revision change invalidates the ingestion. An unavailable strong validator bypasses caching. The manifest separates fresh range bytes and requests, cached bytes, hits, misses, errors and rechecks. The planned-byte budget still applies to warm runs.
 
 Use a persistent, POSIX-compatible volume mounted inside the executor to retain the cache across agent sessions. Temporary sandbox paths and hosted runners normally preserve it only for the life of the environment. Keep a separate local cache per executor when the shared storage does not provide SQLite file locks. The cache holds replaceable source ranges and can be rebuilt from NOAA. Persist scientific artifacts and manifests through their normal publication path.
+
+## Phase 5 parameter and diagnostic matrix
+
+The phase-specific matrices list the IDs, source definitions, units, grid or point support, input contracts, limits and tested commands. The REFS inventory snapshot covers all eight audited native product families, including records withheld from analysis.
+
+- [Severe weather and effective-layer diagnostics](phase5-severe.md)
+- [Mesoscale and synoptic forcing](phase5-forcing.md)
+- [Fog, soil and winter weather](phase5-winter.md)
+- [NOAA REFS ensemble guidance](phase5-refs.md)

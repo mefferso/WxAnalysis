@@ -12,7 +12,7 @@ on:
       package:
         description: Parameter package
         type: choice
-        options: [general, smoke, synoptic, convection, severe, fog, winter, soil, soundings, refs, refs_extended]
+        options: [general, smoke, synoptic, convection, severe, rrfs_severe, fog, winter, soil, soundings, refs, refs_extended]
         default: general
       domain:
         description: regional, local, or west,south,east,north

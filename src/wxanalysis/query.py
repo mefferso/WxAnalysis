@@ -39,6 +39,7 @@ def main():
     mode.add_argument("--grid-diagnostic", choices=[
         "frontogenesis", "q_vectors", "isentropic_ascent", "vertical_moisture_flux_pressure",
         "vertical_moisture_flux_geometric", "pressure_lapse_rate", "freezing_levels",
+        "native_effective_shear_magnitude",
     ])
     parser.add_argument("--theta", type=float, help="Target isentropic surface in K")
     parser.add_argument("--lapse-layer", nargs=2, type=int, metavar=("BOTTOM_HPA", "TOP_HPA"))
@@ -147,7 +148,8 @@ def main():
 
 def _diagnostic(args, manifest):
     products = manifest["products"]
-    product = next((r for r in products if r.get("grid_file") and r["product"] == "grid"
+    family = "surface" if args.grid_diagnostic == "native_effective_shear_magnitude" else "grid"
+    product = next((r for r in products if r.get("grid_file") and r["product"] == family
                     and (r["model"], r["initialization"], r["valid_time"]) ==
                     (args.model, args.initialization, args.valid)), None)
     if args.wet_bulb_2m:
@@ -181,6 +183,8 @@ def _diagnostic(args, manifest):
             result = engine.isentropic_ascent(args.theta)
         elif name == "pressure_lapse_rate" and args.lapse_layer is not None:
             result = engine.pressure_lapse_rate(*args.lapse_layer).to_dataset()
+        elif name == "native_effective_shear_magnitude":
+            result = engine.native_effective_shear_magnitude().to_dataset()
         elif name == "freezing_levels":
             result = engine.freezing_levels()
         elif name == "frontogenesis":

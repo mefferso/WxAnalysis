@@ -1,5 +1,5 @@
 hrrr:
-  unavailable_parameters: [vertical_velocity, cloud_ice, convective_qpf, uh_2_5km_instant, wet_bulb_zero_height_native]
+  unavailable_parameters: [vertical_velocity, cloud_ice, convective_qpf, uh_2_5km_instant, wet_bulb_zero_height_native, effective_bulk_shear_u_native, effective_bulk_shear_v_native, effective_right_motion_u_native, effective_right_motion_v_native, dcape_native_0_400hpa, water_temperature_surface]
   interval: 1
   short_horizon: 18
   extended_cycles: [0, 6, 12, 18]
@@ -16,7 +16,7 @@ rap:
   grid: https://noaa-rap-pds.s3.amazonaws.com/rap.{date}/rap.t{cycle}z.awp130pgrbf{lead:02d}.grib2
   land_mask_in_native: true
   soil_in_native: true
-  unavailable_parameters: [specific_humidity, vertical_velocity, cloud_liquid, cloud_ice, sensible_heat_flux, latent_heat_flux, downward_shortwave_flux, downward_longwave_flux, uh_2_5km_hourly_max, uh_0_3km_hourly_max, uh_2_5km_instant, friction_velocity, upward_shortwave_flux, upward_longwave_flux]
+  unavailable_parameters: [specific_humidity, vertical_velocity, cloud_liquid, cloud_ice, sensible_heat_flux, latent_heat_flux, downward_shortwave_flux, downward_longwave_flux, uh_2_5km_hourly_max, uh_0_3km_hourly_max, uh_2_5km_instant, friction_velocity, upward_shortwave_flux, upward_longwave_flux, effective_bulk_shear_u_native, effective_bulk_shear_v_native, effective_right_motion_u_native, effective_right_motion_v_native, dcape_native_0_400hpa, water_temperature_surface]
   pressure_availability:
     absolute_vorticity_native: [500]
   native: https://noaa-rap-pds.s3.amazonaws.com/rap.{date}/rap.t{cycle}z.awp130bgrbf{lead:02d}.grib2

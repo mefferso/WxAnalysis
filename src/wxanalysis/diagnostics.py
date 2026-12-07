@@ -251,8 +251,9 @@ class NativeDiagnostics:
         t = self.field("temperature", "K")
         theta = mp.potential_temperature(pressure, t).m
         finite = np.isfinite(theta)
-        # Any missing level above the first usable level would hide additional crossings.
-        gap = np.any(np.maximum.accumulate(finite, axis=0) & ~finite, axis=0)
+        # A missing above-ground level could hide another crossing.
+        expected = pressure.m <= self.surface_pressure.values
+        gap = np.any(expected & ~finite, axis=0)
         low, high = theta[:-1], theta[1:]
         up = (low <= theta_k) & (theta_k < high)
         down = (high <= theta_k) & (theta_k < low)
@@ -310,6 +311,21 @@ class NativeDiagnostics:
                                ("temperature", "height", "surface_pressure"),
                                "Two-surface environmental lapse rate (Tbottom–Ttop)/(ztop–zbottom)").assign_attrs(
                                    layer_bottom_hpa=bottom_hpa, layer_top_hpa=top_hpa)
+
+    def native_effective_shear_magnitude(self):
+        """Magnitude of the verified RRFS native effective bulk shear components."""
+        names = ("effective_bulk_shear_u_native", "effective_bulk_shear_v_native")
+        a, b = (self.ds[name] for name in names)
+        if (self.ds.attrs.get("model") != "rrfs" or a.dims != ("y", "x") or b.dims != a.dims
+                or not a.attrs.get("native_grid_id") or a.attrs["native_grid_id"] != b.attrs.get("native_grid_id")
+                or a.attrs.get("wind_orientation") not in {"earth_relative", "grid_relative"}
+                or a.attrs["wind_orientation"] != b.attrs.get("wind_orientation")
+                or not a.attrs.get("source") or a.attrs["source"] != b.attrs.get("source")):
+            raise ValueError("Effective shear magnitude requires a collocated, consistently oriented RRFS vector")
+        u, v = (self.field(name, "kt") for name in names)
+        value = np.hypot(u, v)
+        return self.result(value, names[0], "effective_bulk_shear_native_magnitude", names,
+                           "Vector magnitude of native RRFS NCEP UESH and VESH effective bulk shear, knots")
 
     def freezing_levels(self):
         """Return freezing crossings within the sampled above-ground pressure profile."""
