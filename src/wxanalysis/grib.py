@@ -10,6 +10,9 @@ import xarray as xr
 from pyproj import CRS, Geod
 
 
+HOURLY_MAXIMA = {"uh_2_5km_hourly_max", "uh_0_3km_hourly_max"}
+
+
 def get(handle, key, default=None):
     try:
         return ec.codes_get(handle, key)
@@ -136,24 +139,29 @@ def identity(handle, record, codes, cycle, lead):
         expected = {"mb": "isobaricInhPa", "hybrid level": "hybrid", "m above ground": "heightAboveGround"}
         if (kind, level) != (expected[match[2]], int(match[1])):
             raise ValueError(f"Unexpected GRIB level {kind}/{level} for {record.level}")
+    elif layer := re.fullmatch(r"(\d+)-(\d+) m above ground", record.level):
+        expected = sorted(map(int, layer.groups()))
+        actual = [get(handle, "bottomLevel"), get(handle, "topLevel")]
+        if kind != "heightAboveGroundLayer" or None in actual or sorted(actual) != expected:
+            raise ValueError(f"Unexpected GRIB height layer {kind}/{actual} for {record.level}")
     elif record.level in {"entire atmosphere", "entire atmosphere (considered as a single layer)"}:
         if kind not in {"atmosphere", "atmosphereSingleLayer", "entireAtmosphere"}:
             raise ValueError(f"Expected entire atmosphere, got {kind}")
     else:
         type_by_label = {"surface": "surface", "mean sea level": "meanSea", "cloud ceiling": "cloudCeiling",
                          "low cloud layer": "lowCloudLayer", "middle cloud layer": "middleCloudLayer",
-                         "high cloud layer": "highCloudLayer", "1000-0 m above ground": "heightAboveGroundLayer"}
+                         "high cloud layer": "highCloudLayer"}
         if record.level not in type_by_label or kind != type_by_label[record.level]:
             raise ValueError(f"Unverified GRIB level {kind} for {record.level}")
-        if record.level == "1000-0 m above ground":
-            if get(handle, "bottomLevel") != 0 or get(handle, "topLevel") != 1000:
-                raise ValueError("Expected 0–1 km SRH layer")
-    interval = re.fullmatch(r"(\d+)-(\d+) hour acc fcst", record.period)
+    interval = re.fullmatch(r"(\d+)-(\d+) hour (acc|max) fcst", record.period)
     if interval:
         if (get(handle, "stepType"), get(handle, "startStep"), get(handle, "endStep")) != (
-            "accum", int(interval[1]), int(interval[2]),
+            {"acc": "accum", "max": "max"}[interval[3]], int(interval[1]), int(interval[2]),
         ):
-            raise ValueError(f"GRIB accumulation differs from {record.period}")
+            raise ValueError(f"GRIB statistical period differs from {record.period}")
+        if interval[3] == "max" and (int(interval[1]) != lead - 1 or
+                                     get(handle, "typeOfStatisticalProcessing") != 2):
+            raise ValueError("Expected an exact hourly maximum")
     elif (record.period != f"{lead} hour fcst" and not (lead == 0 and record.period == "anl")) or get(handle, "stepType") != "instant":
         raise ValueError(f"Expected instantaneous GRIB data for {record.period}")
     return kind, level, int(interval[1]) if interval else lead

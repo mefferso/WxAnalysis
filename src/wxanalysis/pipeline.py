@@ -24,7 +24,7 @@ from .precipitation import ACCUMULATIONS, WATER_UNITS, point_integrity
 from .provenance import physical_grid_id
 from .isobaric import audit_pressure
 from .refs import FIELDS as ENSEMBLE_FIELDS, ensemble_metadata
-from .grib import Grid, fields, get, identity
+from .grib import HOURLY_MAXIMA, Grid, fields, get, identity
 from .source import download, index, inventory_digest, object_revision, product_url, ranges, select
 
 MAX_OUTPUT = 3 * 1024**3
@@ -157,6 +157,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                         units, ensemble = ensemble_metadata(handle, name, values, source=url)
                     if name == "pbl_height" and units == "unknown" and model == "rap":
                         units = "m"  # NCEP local HPBL code 0.3.196.
+                    if (name in HOURLY_MAXIMA or name == "uh_2_5km_instant") and units == "unknown":
+                        units = "m**2 s**-2"  # NCEP UH codes 0.7.15 and 0.7.199.
                     if name == "reflectivity" and units == "unknown":
                         units = "dBZ"  # Explicitly validated GRIB parameter codes.
                     if name in ACCUMULATIONS and units not in WATER_UNITS:
@@ -203,6 +205,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                         "vertical_level": level, "interval_start_hour": start,
                         **({"parcel_definition": "NOAA model-defined surface product"}
                            if name in {"surface_cape", "surface_cin"} else {}),
+                        **({"parcel_definition": "NOAA native layer CAPE; model-defined parcel"}
+                           if name == "cape_0_3km" else {}),
                         "interval_start": (cycle + timedelta(hours=start)).isoformat(),
                         "interval_end": valid.isoformat(), "wind_orientation": wind,
                         "derived": 0, "qc": "pass",
@@ -309,6 +313,8 @@ def routes(spec, package, registry, lead):
             omitted[name] = "no requested levels present in configured model product"
         elif name in spec.get("unavailable_parameters", []):
             omitted[name] = "field absent from configured model product"
+        elif lead == 0 and name in HOURLY_MAXIMA:
+            omitted[name] = "no analysis-hour maximum"
         elif lead == 0 and name in ACCUMULATIONS:
             omitted[name] = "no analysis-hour accumulation"
         elif name == "land_mask" and spec.get("land_mask_in_native"):

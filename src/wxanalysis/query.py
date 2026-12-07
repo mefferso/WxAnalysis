@@ -32,6 +32,7 @@ def main():
     parser.add_argument("--bounds", nargs=4, type=float, metavar=("W", "S", "E", "N"))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--native-diagnostics", action="store_true", help="Return parcel and available wind diagnostics")
+    mode.add_argument("--severe-profile", action="store_true", help="Add severe diagnostics to a native profile")
     mode.add_argument("--moisture-transport", nargs=2, type=float, metavar=("BOTTOM_HPA", "TOP_HPA"))
     parser.add_argument("--allow-partial-layer", action="store_true")
     args = parser.parse_args()
@@ -48,7 +49,7 @@ def main():
     if args.netcdf and (args.station or not (args.parameter or args.moisture_transport) or args.netcdf.exists()):
         parser.error("--netcdf requires a gridded parameter and a new destination")
     manifest = json.loads((args.root / "manifest.json").read_text())
-    if args.native_diagnostics or args.moisture_transport:
+    if args.native_diagnostics or args.severe_profile or args.moisture_transport:
         if not (args.model and args.initialization and args.valid):
             parser.error("Diagnostics require --model, --initialization and --valid")
         try:
@@ -143,12 +144,13 @@ def _diagnostic(args, manifest):
                     (args.model, args.initialization, args.valid)), None)
     with ExitStack() as stack:
         grid = stack.enter_context(xr.open_dataset(args.root / product["grid_file"])) if product else None
-        if args.native_diagnostics:
+        if args.native_diagnostics or args.severe_profile:
             if not args.station or args.netcdf:
                 raise ValueError("Native diagnostics require --station and produce JSON")
             table = pq.read_table(args.root / "points.parquet", filters=[("station", "=", args.station)]).to_pandas()
             result = diagnose_native_column(table, station=args.station, model=args.model,
-                                            initialization=args.initialization, valid_time=args.valid, grid=grid)
+                                            initialization=args.initialization, valid_time=args.valid, grid=grid,
+                                            severe=args.severe_profile)
             # Dry-layer depression has no finite value.
             print(json.dumps(result, default=lambda value: value.item(), allow_nan=False))
             return

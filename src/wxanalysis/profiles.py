@@ -158,7 +158,7 @@ def storm_kinematics(pressure_pa, height_agl_m, u_east_ms, v_north_ms, *, wind_o
     return result
 
 
-def diagnose_native_column(points, *, station, model, initialization, valid_time, grid=None):
+def diagnose_native_column(points, *, station, model, initialization, valid_time, grid=None, severe=False):
     """Calculate parcel and fog metrics with model/cycle/site provenance."""
     rows = points.loc[
         points.station.eq(station) & points.model.eq(model) &
@@ -191,10 +191,35 @@ def diagnose_native_column(points, *, station, model, initialization, valid_time
         result["kinematics"] = _native_kinematics(rows, selected, column.index, p, z, grid)
     except ValueError as exc:
         result["kinematics_unavailable"] = str(exc)
+    if severe:
+        result["severe"] = {}
+        try:
+            from .severe import severe_thermodynamics, effective_kinematics
+
+            terrain, = selected.model_terrain_m.unique()
+            if not np.isfinite(terrain) or selected.native_grid_id.nunique(dropna=False) != 1:
+                raise ValueError("Severe diagnostics require same-grid native fields and finite model terrain")
+            if selected.native_grid_id.isna().any():
+                raise ValueError("Missing native-grid provenance")
+            agl = z - terrain
+            result["severe"] = severe_thermodynamics(p, t, q, agl, result["parcel"])
+        except (ValueError, AttributeError) as exc:
+            result["severe"]["unavailable"] = str(exc)
+        if "inflow" in result["severe"]:
+            try:
+                uz, u, v = _native_winds(rows, selected, column.index, z, grid, strict=True)
+                result["severe"].update(effective_kinematics(p, uz, u, v, result["severe"], result["parcel"]))
+            except ValueError as exc:
+                result["severe"]["effective_winds_unavailable"] = str(exc)
     return result
 
 
 def _native_kinematics(rows, selected, levels, p, z, grid):
+    agl, u, v = _native_winds(rows, selected, levels, z, grid)
+    return storm_kinematics(p, agl, u, v)
+
+
+def _native_winds(rows, selected, levels, z, grid, *, strict=False):
     fields = ["native_u", "native_v"]
     winds = rows[rows.parameter.isin(fields)]
     location = ["sample_lat", "sample_lon", "source"]
@@ -202,6 +227,9 @@ def _native_kinematics(rows, selected, levels, p, z, grid):
             or not winds[location].iloc[0].equals(selected[location].iloc[0])
             or set(winds.units) != {"m s**-1"}):
         raise ValueError("Need collocated native winds in m/s")
+    if strict and (set(winds.native_grid_id) != set(selected.native_grid_id)
+                   or set(winds.model_terrain_m) != set(selected.model_terrain_m)):
+        raise ValueError("Severe diagnostics require winds on the same grid and terrain as thermodynamics")
     vectors = winds.pivot(index="vertical_level", columns="parameter", values="value").reindex(
         index=levels, columns=fields)
     u, v = vectors.to_numpy().T
@@ -227,4 +255,4 @@ def _native_kinematics(rows, selected, levels, p, z, grid):
         u, v = u * np.cos(gamma) - v * np.sin(gamma), u * np.sin(gamma) + v * np.cos(gamma)
     elif orientations != {"earth_relative"}:
         raise ValueError("Need confirmed earth-relative winds or the native grid to rotate the components")
-    return storm_kinematics(p, z - terrain, u, v)
+    return z - terrain, u, v

@@ -23,3 +23,5 @@ Report expected evolution, timing and geography, model and cycle differences, ph
 - For exact UTC requests inspect `exact_coverage` for each model, cycle and valid time. Recover partial artifacts by run ID only after explicitly deciding that the documented coverage supports the comparison.
 - Use `track_echoes` from `wxanalysis.storms` for threshold and physical-area object graphs. Keep ambiguous links, coverage gaps and possible upstream entry distinct from local initiation candidates. Use `matched_quiet_environment` before comparing preconvective environments and report any coverage veto. The [Phase 3 storm case](docs/phase3-storms.md) provides the reproducible event and thresholds.
 - Read `precipitation_qc` and the manifest's precipitation integrity records before comparing or summing native precipitation. Use `accumulation_total` to compare exact same-lineage paths and retain a veto when they conflict. See [Phase 4.1 precipitation integrity](docs/phase4-1-precipitation.md) for source findings and validation.
+
+- Use [Phase 5 severe diagnostics](docs/phase5-severe.md) for exact-layer UH, 0–3 km CAPE and opt-in native-point severe diagnostics.

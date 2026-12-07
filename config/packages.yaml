@@ -26,3 +26,7 @@ refs:
   parameters: [refs_qpf_mean_1h, refs_qpf_mean_3h, refs_temperature_2m_spread, refs_visibility_below_400m, refs_temperature_below_freezing]
   pressure_hpa: []
   native_levels: []
+severe:
+  parameters: [cape_0_3km, uh_2_5km_hourly_max, uh_0_3km_hourly_max, uh_2_5km_instant]
+  pressure_hpa: []
+  native_levels: []
