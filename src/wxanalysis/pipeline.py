@@ -119,6 +119,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
     station_points = []
     collected = {}
     accumulation_fields = []
+    ensemble_fields = []
     timing.update(range_wait=0.0, decode_and_sample=0.0, netcdf=0.0)
     transfers = {}
     report["grib_range_transfer"] = transfers
@@ -154,7 +155,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                     units = get(handle, "units", "unknown")
                     ensemble = {}
                     if name in ENSEMBLE_FIELDS:
-                        units, ensemble = ensemble_metadata(handle, name, values, source=url)
+                        units, ensemble = ensemble_metadata(handle, name, values, source=url, record=record)
                     if name == "pbl_height" and units == "unknown" and model == "rap":
                         units = "m"  # NCEP local HPBL code 0.3.196.
                     if (name in HOURLY_MAXIMA or name == "uh_2_5km_instant") and units == "unknown":
@@ -232,6 +233,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                                "qc": "pass" if np.isfinite(values[row, col]) else "masked"}
                               for (row, col), station in station_points]
                     table.extend(points)
+                    if ensemble:
+                        ensemble_fields.append({**metadata, "source": url, "variable": true_name})
                     if kind != "hybrid":
                         grid_fields.setdefault(true_name, []).append((level, values, metadata))
                         row, col = np.unravel_index(np.nanargmax(values), values.shape)
@@ -280,240 +283,4 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
             ds = ds.assign_coords(pressure=pressures)
         for name, entries in grid_fields.items():
             variable_attrs = dict(entries[0][2], grid_mapping="crs", **context)
-            if fingerprint:
-                variable_attrs["physical_grid_id"] = fingerprint
-            if variable_attrs["vertical_type"] == "isobaricInhPa":
-                entries.sort(key=lambda item: item[0], reverse=True)
-                variable_attrs.pop("vertical_level")
-                variable_attrs.pop("grib_level")
-                arr = xr.DataArray(np.stack([entry[1] for entry in entries]), dims=("pressure", "y", "x"),
-                                   coords={"pressure": [entry[0] for entry in entries]}, attrs=variable_attrs)
-                ds[name] = arr
-            else:
-                ds[name] = (("y", "x"), entries[0][1], variable_attrs)
-        if pressures:
-            ds.pressure.attrs.update(units="hPa", positive="down", standard_name="air_pressure")
-        stamp = cycle.strftime("%Y%m%dT%HZ")
-        suffix = "" if product == "grid" else f"-{product}"
-        path = root / "grids" / f"{model}-{stamp}-f{lead:03d}{suffix}.nc"
-        temporary = path.with_suffix(".tmp")
-        encoding = {name: {"zlib": True, "complevel": 4, "shuffle": True} for name in grid_fields}
-        ds.to_netcdf(temporary, engine="h5netcdf", encoding=encoding)
-        temporary.replace(path)
-        report["grid_file"] = path.relative_to(root).as_posix()
-        report["grid_bytes"] = path.stat().st_size
-        timing["netcdf"] = perf_counter() - started
-    if accumulation_fields and report.get("grid_file"):
-        report["accumulation_fields"] = accumulation_fields
-    report["extrema"] = extrema
-    return report, table
-
-
-def routes(spec, package, registry, lead):
-    """Route native GRIB fields and identify known per-product exclusions."""
-    routed = {"grid": [], "surface": [], "native": []}
-    omitted = {}
-    for name in package["parameters"]:
-        if name in ENSEMBLE_FIELDS:
-            field = ENSEMBLE_FIELDS[name]
-            if field.accumulation_hours and lead % field.accumulation_hours:
-                omitted[name] = "source accumulation only ends at multiples of its window"
-            else:
-                routed.setdefault(field.product, []).append(name)
-        elif name in spec.get("pressure_availability", {}) and not set(package["pressure_hpa"]).intersection(
-            spec["pressure_availability"][name]
-        ):
-            omitted[name] = "no requested levels present in configured model product"
-        elif name in spec.get("unavailable_parameters", []):
-            omitted[name] = "field absent from configured model product"
-        elif lead == 0 and name in HOURLY_MAXIMA:
-            omitted[name] = "no analysis-hour maximum"
-        elif lead == 0 and name in (ACCUMULATIONS | SNOW_ACCUMULATIONS):
-            omitted[name] = "no analysis-hour accumulation"
-        elif spec.get("soil_in_native") and name.startswith(("soil_moisture_", "soil_temperature_")):
-            routed["native"].append(name)
-        elif name == "land_mask" and spec.get("land_mask_in_native"):
-            routed["native"].append(name)
-        elif "surface" in spec and registry[name][1] != "pressure":
-            routed["surface"].append(name)
-        else:
-            routed["grid"].append(name)
-    if (package["pressure_hpa"] and "surface_pressure" in registry
-            and any(registry[name][1] == "pressure" for name in routed["grid"])):
-        source = routed["surface" if "surface" in spec else "grid"]
-        if "surface_pressure" not in source:
-            source.append("surface_pressure")
-    if package["native_levels"]:
-        routed["native"].extend(
-            package.get("native_parameters", [name for name in registry if name.startswith("native_")])
-        )
-    return {product: names for product, names in routed.items() if names}, omitted
-
-
-def excluded_pressure_levels(spec, package):
-    return {name: sorted(set(package["pressure_hpa"]) - set(supported))
-            for name, supported in spec.get("pressure_availability", {}).items()
-            if name in package["parameters"] and set(package["pressure_hpa"]) - set(supported)}
-
-
-def run(root, plan, bounds, stations, package, registry, budget, inventory_only, event, *, coverage=None, context=None):
-    """Run an immutable forecast plan and write a manifest even if processing fails."""
-    root.mkdir(parents=True, exist_ok=False)
-    reports, rows, extrema, limitations = [], [], [], []
-    manifest_context = {**(context or {}), "event": event, "processing_version": __version__,
-                        "schema_version": 1, "created_at": datetime.now(UTC).isoformat(),
-                        "package": package, "bounds_west_south_east_north": bounds,
-                        "planned_samples": 0, "products": reports, "parameter_limitations": limitations}
-    try:
-        plan = list(plan)
-        manifest_context["planned_samples"] = len(plan)
-        manifest_context["processing_environment"] = processing_environment(plan, bounds, stations, package, registry)
-        (root / "grids").mkdir()
-        manifest = _run(root, plan, bounds, stations, package, registry, budget, inventory_only, event,
-                        reports, rows, extrema, limitations)
-        manifest = finalize({**manifest_context, **manifest}, plan, inventory_only=inventory_only, **(coverage or {}))
-        dump(root / "manifest.json", manifest)
-        return manifest
-    except Exception as exc:
-        error = {"type": type(exc).__name__, "message": str(exc), "traceback": traceback.format_exc()}
-        salvage = {}
-        if rows and not (root / "points.parquet").exists():
-            try:
-                path = root / "salvaged_rows.parquet"
-                pd.DataFrame(rows).to_parquet(path, index=False)
-                salvage["unvalidated_point_rows"] = path.name
-            except Exception as salvage_error:
-                error["point_salvage_error"] = str(salvage_error)
-        manifest = {**manifest_context, "status": "failed", "point_rows": len(rows),
-                    "selected_bytes": sum(row.get("selected_bytes", 0) for row in reports),
-                    "interrupted": True, "failure": error, "salvage": salvage}
-        dump(root / "manifest.json", manifest)
-        raise
-
-
-def _run(root, plan, bounds, stations, package, registry, budget, inventory_only, event,
-         reports, rows, extrema, limitations):
-    started = perf_counter()
-    remaining = [budget]
-    w, s, e, n = bounds
-    stations = {name: station for name, station in stations.items()
-                if s <= station[0] <= n and w <= station[1] <= e}
-    if not stations:
-        # Native columns are point-only. Static fields routed there still apply.
-        package = {**package, "native_levels": []}
-    output_bytes = 0
-    interrupted = False
-    for model, spec, cycle, lead in plan:
-        routed, omitted = routes(spec, package, registry, lead)
-        for name, reason in omitted.items():
-            limitations.append({"model": model, "initialization": cycle.isoformat(), "lead_hour": lead,
-                                "parameter": name, "reason": reason})
-        for product, names in routed.items():
-            for name in names:
-                if name in spec.get("pressure_availability", {}):
-                    excluded = sorted(set(package["pressure_hpa"]) - set(spec["pressure_availability"][name]))
-                    if excluded:
-                        limitations.append({"model": model, "initialization": cycle.isoformat(), "lead_hour": lead,
-                                            "parameter": name, "levels_hpa": excluded,
-                                            "reason": "levels absent from configured model product"})
-            context = {"model": model, "product": product, "initialization": cycle.isoformat(),
-                       "lead_hour": lead, "valid_time": (cycle + timedelta(hours=lead)).isoformat()}
-            if product == "native" and product not in spec:
-                reports.append({**context, "status": "unavailable", "expected_limitation": True, "missing": names,
-                                "error": "No native-level GRIB product configured for this model"})
-                continue
-            levels = package_levels(package)
-            product_started = perf_counter()
-            try:
-                report, points = process_product(
-                    root, model, product, spec, cycle, lead, bounds, stations,
-                    {name: registry[name] for name in names}, levels, remaining, inventory_only,
-                )
-                output_bytes += report.get("grid_bytes", 0)
-                extrema.extend(report.pop("extrema", []))
-                rows.extend(points)
-            except BudgetExceeded as exc:
-                report = {**context, "status": "failed", "missing": names, "error": str(exc)}
-                interrupted = True
-            except (ValueError, requests.RequestException, OSError, ec.CodesInternalError) as exc:
-                report = {**context, "status": "failed", "missing": names, "error": str(exc)}
-            phases = report.setdefault("timing_seconds", {})
-            phases["total"] = perf_counter() - product_started
-            report["timing_seconds"] = {phase: round(seconds, 6) for phase, seconds in phases.items()}
-            reports.append(report)
-            print(f"{model} {cycle:%Y%m%d/%HZ} f{lead:03d} {product}: {report['status']}", flush=True)
-            if interrupted or output_bytes > MAX_OUTPUT:
-                interrupted = True
-                break
-        if interrupted:
-            break
-    screening_started = perf_counter()
-    audit_pressure(root, reports, rows, extrema)
-    precip_started = perf_counter()
-    grid_integrity(root, reports)
-    totals = Counter()
-    audited_fields = {}
-    for report in reports:
-        if report.get("grid_file"):
-            report["grid_bytes"] = (root / report["grid_file"]).stat().st_size
-        for field in report.get("accumulation_fields", ()):
-            totals.update(field["integrity_cells"])
-            audited_fields[report["source"], field["variable"]] = field
-    for row in extrema:
-        field = audited_fields.get((row["source"], row["variable"]))
-        if field:
-            row.update({f"raw_{key}": row[key] for key in field["usable_extrema"]})
-            row.update(field["usable_extrema"], precipitation_qc_counts=json.dumps(field["integrity_cells"]))
-    grid_integrity_seconds = perf_counter() - precip_started
-    tables_started = perf_counter()
-    point_integrity_seconds = 0.0
-    if rows:
-        table = pd.DataFrame(rows)
-        point_keys = ["model", "initialization", "lead_hour", "station", "sample_lat", "sample_lon"]
-        terrain = table[table.parameter.eq("terrain")].set_index(point_keys).value
-        land_keys = [*point_keys, "native_grid_id"]
-        land = table[table.parameter.eq("land_mask")].set_index(land_keys).value
-        assert terrain.index.is_unique and land.index.is_unique
-        target_index = pd.MultiIndex.from_frame(table[point_keys])
-        table["model_terrain_m"] = terrain.reindex(target_index).to_numpy()
-        table["sample_land_mask"] = land.reindex(pd.MultiIndex.from_frame(table[land_keys])).to_numpy()
-        table["sample_land_mask_grid_id"] = table.native_grid_id.where(table.sample_land_mask.notna())
-        point_started = perf_counter()
-        if table.parameter.isin(ALL_ACCUMULATIONS).any():
-            table, audit = point_integrity(table, detail=True)
-            dump(root / "precipitation_integrity.json", audit)
-        point_integrity_seconds = perf_counter() - point_started
-        table.to_csv(root / "points.csv", index=False)
-        table.to_parquet(root / "points.parquet", index=False)
-        comparison = compare_points(table, "temperature_2m").dropna(axis=1, how="all")
-        comparison.to_csv(root / "temperature_comparison.csv", index=False)
-    if extrema:
-        pd.DataFrame(extrema).to_parquet(root / "extrema.parquet", index=False)
-    has_grids = any(entry.get("grid_file") for entry in reports)
-    if inventory_only:
-        status = "inventory"
-    elif not has_grids and not rows:
-        status = "failed"
-    elif interrupted or any(entry["status"] != "complete" and not entry.get("expected_limitation")
-                            for entry in reports):
-        status = "partial"
-    else:
-        status = "complete"
-    manifest = {
-        "schema_version": 1, "processing_version": __version__, "event": event,
-        "created_at": datetime.now(UTC).isoformat(), "status": status,
-        "bounds_west_south_east_north": bounds, "package": package,
-        "selected_bytes": (sum(entry.get("selected_bytes", 0) for entry in reports)
-                           if inventory_only else budget - remaining[0]),
-        "interrupted": interrupted, "point_rows": len(rows),
-        "planned_samples": len(plan), "products": reports, "parameter_limitations": limitations,
-        "precipitation_integrity": {"grid_cell_flags": dict(sorted(totals.items())),
-                                    "point_paths": "precipitation_integrity.json"
-                                    if (root / "precipitation_integrity.json").exists() else None},
-        "timing_seconds": {"pressure_screening": round(precip_started - screening_started, 6),
-                           "precipitation_grid_integrity": round(grid_integrity_seconds, 6),
-                           "precipitation_point_integrity": round(point_integrity_seconds, 6),
-                           "ingestion_total": round(perf_counter() - started, 6),
-                           "point_and_extrema_tables": round(perf_counter() - tables_started, 6)},
-    }
-    return manifest
+            if finge

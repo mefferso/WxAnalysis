@@ -94,7 +94,7 @@ def main():
         ensemble_names = set(package["parameters"]) & ENSEMBLE_FIELDS.keys()
         if ("refs" in names or ensemble_names) and (names != ["refs"] or not ensemble_names
                                                      or ensemble_names != set(package["parameters"])):
-            raise ValueError("Request REFS separately with --models refs --package refs and REFS fields")
+            raise ValueError("Request REFS separately with --models refs and REFS-only fields")
         if not all(1 <= level <= 1100 for level in package["pressure_hpa"]):
             raise ValueError("Pressure levels must be between 1 and 1100 hPa")
         stations = load(args.config, "stations")
