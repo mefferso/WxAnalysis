@@ -15,6 +15,7 @@ from .profiles import diagnose_native_column
 from .isobaric import IsobaricMask, match_surface, usable_points
 from .precip_qc import ALL_ACCUMULATIONS, BLOCKED, usable_grid
 from .precipitation import point_integrity
+from .winter import wet_bulb_2m
 
 
 def main():
@@ -34,9 +35,10 @@ def main():
     mode.add_argument("--native-diagnostics", action="store_true", help="Return parcel and available wind diagnostics")
     mode.add_argument("--severe-profile", action="store_true", help="Add severe diagnostics to a native profile")
     mode.add_argument("--moisture-transport", nargs=2, type=float, metavar=("BOTTOM_HPA", "TOP_HPA"))
+    mode.add_argument("--wet-bulb-2m", action="store_true", help="Derive 2-m wet bulb at a sampled station")
     mode.add_argument("--grid-diagnostic", choices=[
         "frontogenesis", "q_vectors", "isentropic_ascent", "vertical_moisture_flux_pressure",
-        "vertical_moisture_flux_geometric", "pressure_lapse_rate",
+        "vertical_moisture_flux_geometric", "pressure_lapse_rate", "freezing_levels",
     ])
     parser.add_argument("--theta", type=float, help="Target isentropic surface in K")
     parser.add_argument("--lapse-layer", nargs=2, type=int, metavar=("BOTTOM_HPA", "TOP_HPA"))
@@ -55,7 +57,7 @@ def main():
     if args.netcdf and (args.station or not (args.parameter or args.moisture_transport or args.grid_diagnostic) or args.netcdf.exists()):
         parser.error("--netcdf requires a gridded parameter and a new destination")
     manifest = json.loads((args.root / "manifest.json").read_text())
-    if args.native_diagnostics or args.severe_profile or args.moisture_transport or args.grid_diagnostic:
+    if args.native_diagnostics or args.severe_profile or args.moisture_transport or args.grid_diagnostic or args.wet_bulb_2m:
         if not (args.model and args.initialization and args.valid):
             parser.error("Diagnostics require --model, --initialization and --valid")
         try:
@@ -148,6 +150,14 @@ def _diagnostic(args, manifest):
     product = next((r for r in products if r.get("grid_file") and r["product"] == "grid"
                     and (r["model"], r["initialization"], r["valid_time"]) ==
                     (args.model, args.initialization, args.valid)), None)
+    if args.wet_bulb_2m:
+        if not args.station or args.netcdf:
+            raise ValueError("2-m wet bulb requires --station and produces JSON")
+        table = pq.read_table(args.root / "points.parquet", filters=[("station", "=", args.station)]).to_pandas()
+        result = wet_bulb_2m(table, station=args.station, model=args.model,
+                             initialization=args.initialization, valid_time=args.valid)
+        print(json.dumps(result, allow_nan=False))
+        return
     with ExitStack() as stack:
         grid = stack.enter_context(xr.open_dataset(args.root / product["grid_file"])) if product else None
         if args.native_diagnostics or args.severe_profile:
@@ -171,6 +181,8 @@ def _diagnostic(args, manifest):
             result = engine.isentropic_ascent(args.theta)
         elif name == "pressure_lapse_rate" and args.lapse_layer is not None:
             result = engine.pressure_lapse_rate(*args.lapse_layer).to_dataset()
+        elif name == "freezing_levels":
+            result = engine.freezing_levels()
         elif name == "frontogenesis":
             result = engine.calculate(name).to_dataset()
         elif name and name.startswith("vertical_moisture_flux_"):

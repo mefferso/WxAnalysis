@@ -27,3 +27,5 @@ Report expected evolution, timing and geography, model and cycle differences, ph
 - Use [Phase 5 severe diagnostics](docs/phase5-severe.md) for exact-layer UH, 0–3 km CAPE and opt-in native-point severe diagnostics.
 
 - Use [Phase 5 native-grid forcing](docs/phase5-forcing.md) for frontogenesis, Q vectors, isentropic ascent, vapor flux and pressure-layer lapse rates.
+
+- Use [Phase 5 fog and winter diagnostics](docs/phase5-winter.md) for native cloud, snow, precipitation type and soil fields plus sampled wet bulb and gridded freezing crossings.

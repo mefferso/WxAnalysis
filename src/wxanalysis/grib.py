@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 import re
 
 import eccodes as ec
@@ -10,6 +11,7 @@ import xarray as xr
 from pyproj import CRS, Geod
 
 
+SNOW_ACCUMULATIONS = {"snow_accumulation"}
 HOURLY_MAXIMA = {"uh_2_5km_hourly_max", "uh_0_3km_hourly_max"}
 
 
@@ -144,13 +146,29 @@ def identity(handle, record, codes, cycle, lead):
         actual = [get(handle, "bottomLevel"), get(handle, "topLevel")]
         if kind != "heightAboveGroundLayer" or None in actual or sorted(actual) != expected:
             raise ValueError(f"Unexpected GRIB height layer {kind}/{actual} for {record.level}")
+    elif depth := re.fullmatch(r"(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?) m below ground", record.level):
+        expected = sorted(Decimal(d) for d in depth.groups())
+        actual = sorted(
+            Decimal(get(handle, f"scaledValueOf{end}FixedSurface")).scaleb(
+                -get(handle, f"scaleFactorOf{end}FixedSurface"))
+            for end in ("First", "Second")
+        ) if kind == "depthBelowLandLayer" and all(
+            get(handle, f"{key}Of{end}FixedSurface") is not None
+            for end in ("First", "Second") for key in ("scaledValue", "scaleFactor")
+        ) else []
+        if actual != expected:
+            raise ValueError(f"Unexpected encoded soil depth for {record.level}")
+        level = float(expected[0])
     elif record.level in {"entire atmosphere", "entire atmosphere (considered as a single layer)"}:
         if kind not in {"atmosphere", "atmosphereSingleLayer", "entireAtmosphere"}:
             raise ValueError(f"Expected entire atmosphere, got {kind}")
     else:
         type_by_label = {"surface": "surface", "mean sea level": "meanSea", "cloud ceiling": "cloudCeiling",
                          "low cloud layer": "lowCloudLayer", "middle cloud layer": "middleCloudLayer",
-                         "high cloud layer": "highCloudLayer"}
+                         "high cloud layer": "highCloudLayer", "cloud base": "cloudBase",
+                         "0C isotherm": "isothermZero",
+                         "highest tropospheric freezing level": "highestTroposphericFreezing",
+                         "lowest level of the wet bulb zero": "lowestLevelWetBulb0"}
         if record.level not in type_by_label or kind != type_by_label[record.level]:
             raise ValueError(f"Unverified GRIB level {kind} for {record.level}")
     interval = re.fullmatch(r"(\d+)-(\d+) hour (acc|max) fcst", record.period)

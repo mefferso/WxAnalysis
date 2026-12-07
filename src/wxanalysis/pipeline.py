@@ -24,7 +24,7 @@ from .precipitation import ACCUMULATIONS, WATER_UNITS, point_integrity
 from .provenance import physical_grid_id
 from .isobaric import audit_pressure
 from .refs import FIELDS as ENSEMBLE_FIELDS, ensemble_metadata
-from .grib import HOURLY_MAXIMA, Grid, fields, get, identity
+from .grib import HOURLY_MAXIMA, SNOW_ACCUMULATIONS, Grid, fields, get, identity
 from .source import download, index, inventory_digest, object_revision, product_url, ranges, select
 
 MAX_OUTPUT = 3 * 1024**3
@@ -133,7 +133,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                 name = selected[record]
                 try:
                     kind, level, start = identity(handle, record, parameters[name][2], cycle, lead)
-                    true_name = f"{name}_{start:03d}_{lead:03d}" if name in ACCUMULATIONS else name
+                    true_name = f"{name}_{start:03d}_{lead:03d}" if name in (ACCUMULATIONS | SNOW_ACCUMULATIONS) else name
                     key = (true_name, kind, level)
                     if key in seen_fields:
                         if name not in ALL_ACCUMULATIONS:
@@ -161,6 +161,15 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                         units = "m**2 s**-2"  # NCEP UH codes 0.7.15 and 0.7.199.
                     if name == "reflectivity" and units == "unknown":
                         units = "dBZ"  # Explicitly validated GRIB parameter codes.
+                    if name in SNOW_ACCUMULATIONS:
+                        if units not in {"m", "unknown"} or np.nanmin(values) < 0:
+                            raise ValueError("Expected nonnegative accumulated snowfall depth in meters")
+                        units = "m"  # NCEP ASNOW (0.1.29), total snowfall depth.
+                    if name.startswith("precip_type_"):
+                        if not np.isin(values[np.isfinite(values)], [0, 1]).all():
+                            raise ValueError("Expected native categorical precipitation flags 0 or 1")
+                        units = "(Code table 4.222)"
+
                     if name in ACCUMULATIONS and units not in WATER_UNITS:
                         raise ValueError(f"Invalid accumulation units {units}")
                     if units == "unknown":
@@ -202,6 +211,10 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                         "native_grid_id": current_signature, **ensemble, **accumulation,
                         "grib_mnemonic": record.mnemonic, "grib_level": record.level,
                         "step_type": get(handle, "stepType"),
+                        **({"soil_depth_m": level} if kind == "depthBelowLandLayer" else {}),
+                        **({"height_reference": "geopotential height above mean sea level"}
+                           if name in {"cloud_base_height", "freezing_level_native",
+                                       "highest_freezing_level_native", "wet_bulb_zero_height_native"} else {}),
                         "vertical_level": level, "interval_start_hour": start,
                         **({"parcel_definition": "NOAA model-defined surface product"}
                            if name in {"surface_cape", "surface_cin"} else {}),
@@ -219,7 +232,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                                "qc": "pass" if np.isfinite(values[row, col]) else "masked"}
                               for (row, col), station in station_points]
                     table.extend(points)
-                    if product != "native" or name == "land_mask":
+                    if kind != "hybrid":
                         grid_fields.setdefault(true_name, []).append((level, values, metadata))
                         row, col = np.unravel_index(np.nanargmax(values), values.shape)
                         extrema.append({**context, **metadata, "variable": true_name, "minimum": float(np.nanmin(values)),
@@ -315,8 +328,10 @@ def routes(spec, package, registry, lead):
             omitted[name] = "field absent from configured model product"
         elif lead == 0 and name in HOURLY_MAXIMA:
             omitted[name] = "no analysis-hour maximum"
-        elif lead == 0 and name in ACCUMULATIONS:
+        elif lead == 0 and name in (ACCUMULATIONS | SNOW_ACCUMULATIONS):
             omitted[name] = "no analysis-hour accumulation"
+        elif spec.get("soil_in_native") and name.startswith(("soil_moisture_", "soil_temperature_")):
+            routed["native"].append(name)
         elif name == "land_mask" and spec.get("land_mask_in_native"):
             routed["native"].append(name)
         elif "surface" in spec and registry[name][1] != "pressure":

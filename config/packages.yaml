@@ -15,7 +15,7 @@ convection:
   pressure_hpa: [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250]
   native_levels: []
 fog:
-  parameters: [surface_pressure, skin_temperature, temperature_2m, dewpoint_2m, u_10m, v_10m, visibility, pbl_height, ceiling_height, low_cloud_cover, middle_cloud_cover, high_cloud_cover, sensible_heat_flux, latent_heat_flux, downward_shortwave_flux, downward_longwave_flux, terrain, land_mask, temperature, relative_humidity, u, v]
+  parameters: [surface_pressure, total_cloud_cover, cloud_base_height, skin_temperature, temperature_2m, dewpoint_2m, u_10m, v_10m, visibility, pbl_height, ceiling_height, low_cloud_cover, middle_cloud_cover, high_cloud_cover, sensible_heat_flux, latent_heat_flux, downward_shortwave_flux, downward_longwave_flux, terrain, land_mask, temperature, relative_humidity, u, v]
   pressure_hpa: [1000, 975, 950, 925, 900, 850]
   native_levels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 soundings:
@@ -28,5 +28,13 @@ refs:
   native_levels: []
 severe:
   parameters: [cape_0_3km, uh_2_5km_hourly_max, uh_0_3km_hourly_max, uh_2_5km_instant]
+  pressure_hpa: []
+  native_levels: []
+winter:
+  parameters: [temperature_2m, dewpoint_2m, surface_pressure, total_cloud_cover, cloud_base_height, freezing_level_native, highest_freezing_level_native, precip_type_rain, precip_type_freezing_rain, precip_type_ice_pellets, precip_type_snow, snow_accumulation, temperature, height]
+  pressure_hpa: [1000, 975, 950, 925, 900, 875, 850, 825, 800, 775, 750, 725, 700, 650, 600, 550, 500, 400, 300, 200, 100]
+  native_levels: []
+soil:
+  parameters: [soil_moisture_0cm, soil_moisture_1cm, soil_moisture_4cm, soil_moisture_10cm, soil_moisture_30cm, soil_moisture_60cm, soil_moisture_100cm, soil_moisture_160cm, soil_moisture_300cm, soil_temperature_0cm, soil_temperature_1cm, soil_temperature_4cm, soil_temperature_10cm, soil_temperature_30cm, soil_temperature_60cm, soil_temperature_100cm, soil_temperature_160cm, soil_temperature_300cm]
   pressure_hpa: []
   native_levels: []

@@ -22,7 +22,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from .grib import HOURLY_MAXIMA
+from .grib import HOURLY_MAXIMA, SNOW_ACCUMULATIONS
 from .precipitation import ACCUMULATIONS
 from .range_cache import configured_cache
 from .refs import FIELDS as ENSEMBLE_FIELDS
@@ -181,7 +181,7 @@ def select(records, parameters, levels, cycle, lead):
                 ensemble.threshold is not None and "Neighborhood Probability" in record.tags
             )):
                 continue
-            if name in ACCUMULATIONS or (ensemble and ensemble.accumulation_hours):
+            if name in (ACCUMULATIONS | SNOW_ACCUMULATIONS) or (ensemble and ensemble.accumulation_hours):
                 interval = re.fullmatch(rf"(\d+)-{lead} hour acc fcst", record.period)
                 if (not interval or int(interval[1]) >= lead
                         or (ensemble and lead - int(interval[1]) != ensemble.accumulation_hours)):
