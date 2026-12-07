@@ -38,3 +38,7 @@ soil:
   parameters: [soil_moisture_0cm, soil_moisture_1cm, soil_moisture_4cm, soil_moisture_10cm, soil_moisture_30cm, soil_moisture_60cm, soil_moisture_100cm, soil_moisture_160cm, soil_moisture_300cm, soil_temperature_0cm, soil_temperature_1cm, soil_temperature_4cm, soil_temperature_10cm, soil_temperature_30cm, soil_temperature_60cm, soil_temperature_100cm, soil_temperature_160cm, soil_temperature_300cm]
   pressure_hpa: []
   native_levels: []
+refs_extended:
+  parameters: [refs_reflectivity_pmm, refs_reflectivity_nbhd_gt_40dbz, refs_uh_2_5km_pmm, refs_uh_2_5km_nbhd_gt_75, refs_cape_ml90_mean, refs_cin_ml90_spread, refs_visibility_below_400m, refs_ceiling_below_305gpm, refs_wind_10m_nbhd_gt_15p4ms, refs_temperature_below_freezing, refs_qpf_1h_nbhd_gt_25p4mm, refs_qpf_1h_eas_gt_12p7mm, refs_snow_1h_nbhd_gt_0p025m]
+  pressure_hpa: []
+  native_levels: []

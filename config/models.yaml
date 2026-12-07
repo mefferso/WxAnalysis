@@ -39,3 +39,7 @@ refs:
   ensemble_mean: https://noaa-rrfs-ops-pds.s3.amazonaws.com/refs.{date}/{cycle}/ensprod/refs.t{cycle}z.avrg.f{lead:02d}.conus.grib2
   ensemble_spread: https://noaa-rrfs-ops-pds.s3.amazonaws.com/refs.{date}/{cycle}/ensprod/refs.t{cycle}z.sprd.f{lead:02d}.conus.grib2
   ensemble_probability: https://noaa-rrfs-ops-pds.s3.amazonaws.com/refs.{date}/{cycle}/ensprod/refs.t{cycle}z.prob.f{lead:02d}.conus.grib2
+  ensemble_simple_mean: https://noaa-rrfs-ops-pds.s3.amazonaws.com/refs.{date}/{cycle}/ensprod/refs.t{cycle}z.mean.f{lead:02d}.conus.grib2
+  ensemble_pmm: https://noaa-rrfs-ops-pds.s3.amazonaws.com/refs.{date}/{cycle}/ensprod/refs.t{cycle}z.pmmn.f{lead:02d}.conus.grib2
+  ensemble_lpmm: https://noaa-rrfs-ops-pds.s3.amazonaws.com/refs.{date}/{cycle}/ensprod/refs.t{cycle}z.lpmm.f{lead:02d}.conus.grib2
+  ensemble_agreement: https://noaa-rrfs-ops-pds.s3.amazonaws.com/refs.{date}/{cycle}/ensprod/refs.t{cycle}z.eas.f{lead:02d}.conus.grib2

@@ -122,6 +122,15 @@ class Grid:
         return dataset
 
 
+def accumulation_hours(period):
+    """Normalize the exact wgrib2 interval including day-labelled windows."""
+    interval = re.fullmatch(r"(\d+)-(\d+) (hour|day) acc fcst", period)
+    if interval is None:
+        return None
+    multiplier = 24 if interval[3] == "day" else 1
+    return int(interval[1]) * multiplier, int(interval[2]) * multiplier
+
+
 def identity(handle, record, codes, cycle, lead):
     actual = tuple(get(handle, key) for key in ("discipline", "parameterCategory", "parameterNumber"))
     allowed = list(zip(codes[::3], codes[1::3], codes[2::3], strict=True))
@@ -146,6 +155,11 @@ def identity(handle, record, codes, cycle, lead):
         actual = [get(handle, "bottomLevel"), get(handle, "topLevel")]
         if kind != "heightAboveGroundLayer" or None in actual or sorted(actual) != expected:
             raise ValueError(f"Unexpected GRIB height layer {kind}/{actual} for {record.level}")
+    elif layer := re.fullmatch(r"(\d+)-(\d+) mb above ground", record.level):
+        expected = sorted(int(bound) * 100 for bound in layer.groups())
+        actual = [get(handle, "bottomLevel"), get(handle, "topLevel")]
+        if kind != "pressureFromGroundLayer" or None in actual or sorted(actual) != expected:
+            raise ValueError(f"Unexpected GRIB pressure-offset layer {kind}/{actual} for {record.level}")
     elif depth := re.fullmatch(r"(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?) m below ground", record.level):
         expected = sorted(Decimal(d) for d in depth.groups())
         actual = sorted(
@@ -171,18 +185,24 @@ def identity(handle, record, codes, cycle, lead):
                          "lowest level of the wet bulb zero": "lowestLevelWetBulb0"}
         if record.level not in type_by_label or kind != type_by_label[record.level]:
             raise ValueError(f"Unverified GRIB level {kind} for {record.level}")
-    interval = re.fullmatch(r"(\d+)-(\d+) hour (acc|max) fcst", record.period)
-    if interval:
-        if (get(handle, "stepType"), get(handle, "startStep"), get(handle, "endStep")) != (
-            {"acc": "accum", "max": "max"}[interval[3]], int(interval[1]), int(interval[2]),
-        ):
+    interval = accumulation_hours(record.period)
+    maximum = re.fullmatch(r"(\d+)-(\d+) hour max fcst", record.period)
+    if interval or maximum:
+        start, end = interval if interval else (int(maximum[1]), int(maximum[2]))
+        encoded_units = get(handle, "stepUnits")
+        multiplier = {None: 1, 1: 1, 2: 24}.get(encoded_units)
+        bounds = get(handle, "startStep"), get(handle, "endStep")
+        if (multiplier is None or not all(isinstance(step, int) for step in bounds)
+                or tuple(step * multiplier for step in bounds) != (start, end)
+                or get(handle, "stepType") != ("max" if maximum else "accum")
+                or get(handle, "typeOfStatisticalProcessing") != (2 if maximum else 1)):
             raise ValueError(f"GRIB statistical period differs from {record.period}")
-        if interval[3] == "max" and (int(interval[1]) != lead - 1 or
-                                     get(handle, "typeOfStatisticalProcessing") != 2):
+        if maximum and (start, end) != (lead - 1, lead):
             raise ValueError("Expected an exact hourly maximum")
-    elif (record.period != f"{lead} hour fcst" and not (lead == 0 and record.period == "anl")) or get(handle, "stepType") != "instant":
+        return kind, level, start
+    if (record.period != f"{lead} hour fcst" and not (lead == 0 and record.period == "anl")) or get(handle, "stepType") != "instant":
         raise ValueError(f"Expected instantaneous GRIB data for {record.period}")
-    return kind, level, int(interval[1]) if interval else lead
+    return kind, level, lead
 
 
 def fields(path, records):

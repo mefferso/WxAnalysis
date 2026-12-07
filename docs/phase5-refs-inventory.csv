@@ -1,0 +1,405 @@
+family,mnemonic,index_level,accumulation_hours,index_product_tags,samples
+avrg,APCP,surface,1,wt ens mean | process=193,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+avrg,APCP,surface,3,wt ens mean | process=193,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,1,prob >0.254 | process=197,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,1,prob >12.7 | process=197,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,1,prob >25.4 | process=197,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,1,prob >6.35 | process=197,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,12,prob >12.7 | process=197,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,12,prob >127 | process=197,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,12,prob >2.54 | process=197,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,12,prob >25.4 | process=197,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,12,prob >50.8 | process=197,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,12,prob >6.35 | process=197,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,12,prob >76.2 | process=197,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,24,prob >12.7 | process=197,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,24,prob >127 | process=197,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,24,prob >2.54 | process=197,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,24,prob >25.4 | process=197,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,24,prob >50.8 | process=197,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,24,prob >6.35 | process=197,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,24,prob >76.2 | process=197,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+eas,APCP,surface,3,prob >0.254 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,3,prob >12.7 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,3,prob >25.4 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,3,prob >50.8 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,3,prob >6.35 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,6,prob >0.254 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,6,prob >12.7 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,6,prob >25.4 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,6,prob >50.8 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,6,prob >6.35 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,APCP,surface,6,prob >76.2 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,ASNOW,surface,1,prob >0.025 | process=197,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,ASNOW,surface,1,prob >0.076 | process=197,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,ASNOW,surface,3,prob >0.025 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,ASNOW,surface,3,prob >0.076 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,ASNOW,surface,6,prob >0.025 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,ASNOW,surface,6,prob >0.076 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+eas,ASNOW,surface,6,prob >0.152 | process=197,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+ffri,APCP,surface,24,prob >1 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+ffri,APCP,surface,24,prob >10 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+ffri,APCP,surface,24,prob >100 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+ffri,APCP,surface,24,prob >2 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+ffri,APCP,surface,24,prob >25 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+ffri,APCP,surface,24,prob >5 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+ffri,APCP,surface,24,prob >50 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+ffri,APCP,surface,6,prob >1 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+ffri,APCP,surface,6,prob >10 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+ffri,APCP,surface,6,prob >100 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+ffri,APCP,surface,6,prob >2 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+ffri,APCP,surface,6,prob >25 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+ffri,APCP,surface,6,prob >5 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+ffri,APCP,surface,6,prob >50 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+ffri,PPFFG,surface,1,prob >1 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+ffri,PPFFG,surface,3,prob >3 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+ffri,PPFFG,surface,6,prob >6 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+lpmm,APCP,surface,1,wt ens mean | process=200,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+lpmm,APCP,surface,3,wt ens mean | process=200,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+lpmm,APCP,surface,6,wt ens mean | process=200,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,APCP,surface,1,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,APCP,surface,3,wt ens mean,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,APCP,surface,6,wt ens mean,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,ASNOW,surface,1,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,ASNOW,surface,12,wt ens mean,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+mean,ASNOW,surface,24,wt ens mean,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+mean,ASNOW,surface,3,wt ens mean,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,ASNOW,surface,6,wt ens mean,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,CAPE,180-0 mb above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,CAPE,90-0 mb above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,CAPE,surface,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,CFRZR,surface,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,CICEP,surface,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,CIN,180-0 mb above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,CIN,90-0 mb above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,CIN,surface,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,CRAIN,surface,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,CSNOW,surface,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,DPT,2 m above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,DPT,500 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,DPT,700 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,DPT,850 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,DPT,925 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,DZDT,700 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,DZDT,700-500 mb above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,HCDC,high cloud layer,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,HGT,0C isotherm,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,HGT,250 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,HGT,500 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,HGT,700 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,HGT,850 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,HGT,925 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,HGT,cloud base,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,HGT,cloud ceiling,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,HGT,surface,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,HLCY,3000-0 m above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,LCDC,low cloud layer,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,MCDC,middle cloud layer,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,MSLET,mean sea level,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,PWAT,entire atmosphere (considered as a single layer),,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,RH,700 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,SOILW,0-0 m below ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,TCDC,entire atmosphere (considered as a single layer),,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,TMP,2 m above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,TMP,250 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,TMP,500 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,TMP,700 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,TMP,850 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,TMP,925 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,TMP,surface,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,TSOIL,0-0 m below ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,UGRD,10 m above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,UGRD,250 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,UGRD,500 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,UGRD,550 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,UGRD,700 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,UGRD,850 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,UGRD,925 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,VGRD,10 m above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,VGRD,250 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,VGRD,500 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,VGRD,550 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,VGRD,700 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,VGRD,850 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,VGRD,925 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,VIS,surface,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,VWSH,0-6000 m above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,VWSH,0-609 m above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,WEASD,surface,1,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,WEASD,surface,3,wt ens mean,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,WIND,10 m above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,WIND,250 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,WIND,550 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,WIND,80 m above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,WIND,850 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,WIND,925 mb,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+mean,var discipline=0 center=7 local_table=1 parmcat=6 parm=202,0 m above ground,,wt ens mean,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+pmmn,APCP,surface,1,wt ens mean | process=193,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+pmmn,APCP,surface,3,wt ens mean | process=193,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+pmmn,HGT,surface,,wt ens mean | process=193,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+pmmn,MAXREF,1000 m above ground,,wt ens mean | process=193,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+pmmn,MXUPHL,5000-2000 m above ground,,wt ens mean | process=193,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+pmmn,REFC,entire atmosphere (considered as a single layer),,wt ens mean | process=193,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+pmmn,REFD,1000 m above ground,,wt ens mean | process=193,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+pmmn,RETOP,entire atmosphere (considered as a single layer),,wt ens mean | process=193,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,1,prob >12.7 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,1,prob >25.4 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,1,prob >50.8 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,1,prob >76.2 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,12,prob >12.7 | Neighborhood Probability,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,APCP,surface,12,prob >127 | Neighborhood Probability,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,APCP,surface,12,prob >203.2 | Neighborhood Probability,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,APCP,surface,12,prob >25.4 | Neighborhood Probability,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,APCP,surface,12,prob >50.8 | Neighborhood Probability,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,APCP,surface,12,prob >76.2 | Neighborhood Probability,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,APCP,surface,24,prob >12.7 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,APCP,surface,24,prob >127 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,APCP,surface,24,prob >203.2 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,APCP,surface,24,prob >25.4 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,APCP,surface,24,prob >50.8 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,APCP,surface,24,prob >76.2 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,APCP,surface,3,prob >12.7 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,3,prob >127 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,3,prob >25.4 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,3,prob >50.8 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,3,prob >76.2 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,6,prob >12.7 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,6,prob >127 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,6,prob >25.4 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,6,prob >50.8 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,APCP,surface,6,prob >76.2 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ASNOW,surface,1,prob >0.025 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ASNOW,surface,1,prob >0.076 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ASNOW,surface,12,prob >0.025 | Neighborhood Probability,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,ASNOW,surface,12,prob >0.076 | Neighborhood Probability,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,ASNOW,surface,12,prob >0.152 | Neighborhood Probability,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,ASNOW,surface,12,prob >0.304 | Neighborhood Probability,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,ASNOW,surface,12,prob >0.457 | Neighborhood Probability,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,ASNOW,surface,24,prob >0.025 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,ASNOW,surface,24,prob >0.076 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,ASNOW,surface,24,prob >0.152 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,ASNOW,surface,24,prob >0.304 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,ASNOW,surface,24,prob >0.457 | Neighborhood Probability,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+prob,ASNOW,surface,3,prob >0.025 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ASNOW,surface,3,prob >0.076 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ASNOW,surface,3,prob >0.152 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ASNOW,surface,6,prob >0.025 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ASNOW,surface,6,prob >0.076 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ASNOW,surface,6,prob >0.152 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ASNOW,surface,6,prob >0.304 | Neighborhood Probability,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAPE,90-0 mb above ground,,prob >1000,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAPE,90-0 mb above ground,,prob >1500,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAPE,90-0 mb above ground,,prob >2000,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAPE,90-0 mb above ground,,prob >3000,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAPE,90-0 mb above ground,,prob >500,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,175 mb,,prob >=1 <2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,175 mb,,prob >=2 <3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,175 mb,,prob >=3 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,200 mb,,prob >=1 <2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,200 mb,,prob >=2 <3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,200 mb,,prob >=3 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,225 mb,,prob >=1 <2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,225 mb,,prob >=2 <3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,225 mb,,prob >=3 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,275 mb,,prob >=1 <2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,275 mb,,prob >=2 <3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,275 mb,,prob >=3 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,300 mb,,prob >=1 <2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,300 mb,,prob >=2 <3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,300 mb,,prob >=3 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,350 mb,,prob >=1 <2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,350 mb,,prob >=2 <3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,350 mb,,prob >=3 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,425 mb,,prob >=1 <2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,425 mb,,prob >=2 <3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,425 mb,,prob >=3 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,450 mb,,prob >=1 <2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,450 mb,,prob >=2 <3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,450 mb,,prob >=3 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,525 mb,,prob >=1 <2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,525 mb,,prob >=2 <3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CAT,525 mb,,prob >=3 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CFRZR,surface,,prob >=1 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CICEP,surface,,prob >=1 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CIN,90-0 mb above ground,,prob <-100,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CIN,90-0 mb above ground,,prob <-400,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CIN,90-0 mb above ground,,prob <-50,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CIN,90-0 mb above ground,,prob <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CRAIN,surface,,prob >=1 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,CSNOW,surface,,prob >=1 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,DPT,2 m above ground,,prob >283.15,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,DPT,2 m above ground,,prob >285.93,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,DPT,2 m above ground,,prob >288.71,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,DPT,2 m above ground,,prob >291.48,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,DPT,2 m above ground,,prob >294.26,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,FLGHT,surface,,prob >=1 <2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,FLGHT,surface,,prob >=2 <3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,FLGHT,surface,,prob >=3 <4,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,FLGHT,surface,,prob >=4 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,HGT,cloud ceiling,,prob <1372,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,HGT,cloud ceiling,,prob <152.4,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,HGT,cloud ceiling,,prob <1830,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,HGT,cloud ceiling,,prob <305,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,HGT,cloud ceiling,,prob <3050,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,HGT,cloud ceiling,,prob <610,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,HGT,cloud ceiling,,prob <915,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,HLCY,3000-0 m above ground,,prob >100,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,HLCY,3000-0 m above ground,,prob >200,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,HLCY,3000-0 m above ground,,prob >400,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ICI,1000 mb,,prob >=1 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ICI,400 mb,,prob >=1 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ICI,500 mb,,prob >=1 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ICI,575 mb,,prob >=1 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ICI,650 mb,,prob >=1 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ICI,725 mb,,prob >=1 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ICI,800 mb,,prob >=1 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,ICI,900 mb,,prob >=1 <0,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,JFWPRB,10 m above ground,,prob >=9 <20,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,LTNG,entire atmosphere,,prob >0.08,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,MAXREF,1000 m above ground,,prob >40 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,MAXREF,1000 m above ground,,prob >50 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,MAXUVV,100-1000 mb,,prob >1,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,MAXUVV,100-1000 mb,,prob >10,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,MAXUVV,100-1000 mb,,prob >20,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,MXUPHL,5000-2000 m above ground,,prob >150 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,MXUPHL,5000-2000 m above ground,,prob >25 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,MXUPHL,5000-2000 m above ground,,prob >75 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,PWAT,entire atmosphere (considered as a single layer),,prob >25,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,PWAT,entire atmosphere (considered as a single layer),,prob >37.5,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,PWAT,entire atmosphere (considered as a single layer),,prob >50,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,REFC,entire atmosphere (considered as a single layer),,prob >10 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,REFC,entire atmosphere (considered as a single layer),,prob >20 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,REFC,entire atmosphere (considered as a single layer),,prob >30 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,REFC,entire atmosphere (considered as a single layer),,prob >40 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,REFC,entire atmosphere (considered as a single layer),,prob >50 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,REFD,1000 m above ground,,prob >30 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,REFD,1000 m above ground,,prob >40 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,REFD,1000 m above ground,,prob >50 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,RETOP,entire atmosphere (considered as a single layer),,prob >10668 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,RETOP,entire atmosphere (considered as a single layer),,prob >12192 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,RETOP,entire atmosphere (considered as a single layer),,prob >15240 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,RETOP,entire atmosphere (considered as a single layer),,prob >6096 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,RETOP,entire atmosphere (considered as a single layer),,prob >9144 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,TMP,2 m above ground,,prob <273.15,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VIS,surface,,prob <1600,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VIS,surface,,prob <3200,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VIS,surface,,prob <400,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VIS,surface,,prob <4829,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VIS,surface,,prob <6400,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VIS,surface,,prob <800,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VIS,surface,,prob <8049,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VWSH,0-6000 m above ground,,prob >10.3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VWSH,0-6000 m above ground,,prob >15.4,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VWSH,0-6000 m above ground,,prob >20.6,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VWSH,0-6000 m above ground,,prob >25.7,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VWSH,0-609 m above ground,,prob >10.3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,VWSH,0-609 m above ground,,prob >20,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,10 m above ground,,prob >10.3 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,10 m above ground,,prob >15.4 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,10 m above ground,,prob >18.01 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,10 m above ground,,prob >20.6 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,10 m above ground,,prob >25.72 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,10 m above ground,,prob >30.9 | Neighborhood Probability,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,250 mb,,prob >10.3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,250 mb,,prob >20.6,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,250 mb,,prob >30.9,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,250 mb,,prob >41.2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,250 mb,,prob >51.5,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,550 mb,,prob >10.3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,550 mb,,prob >20.6,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,550 mb,,prob >30.9,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,550 mb,,prob >41.2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,550 mb,,prob >51.5,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,80 m above ground,,prob >10.3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,80 m above ground,,prob >15.4,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,80 m above ground,,prob >20.6,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,850 mb,,prob >10.3,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,850 mb,,prob >20.6,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,850 mb,,prob >30.9,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,850 mb,,prob >41.2,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,850 mb,,prob >51.5,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,WIND,850-300 mb,,prob <5,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,var discipline=0 center=7 local_table=1 parmcat=6 parm=202,0 m above ground,,prob >0.016,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,var discipline=0 center=7 local_table=1 parmcat=6 parm=202,0 m above ground,,prob >0.036,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+prob,var discipline=0 center=7 local_table=1 parmcat=6 parm=202,0 m above ground,,prob >0.103,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,APCP,surface,1,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,APCP,surface,3,ens spread,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,APCP,surface,6,ens spread,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,ASNOW,surface,1,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,ASNOW,surface,12,ens spread,00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+sprd,ASNOW,surface,24,ens spread,00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f24
+sprd,ASNOW,surface,3,ens spread,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,ASNOW,surface,6,ens spread,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,CAPE,180-0 mb above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,CAPE,90-0 mb above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,CAPE,surface,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,CFRZR,surface,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,CICEP,surface,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,CIN,180-0 mb above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,CIN,90-0 mb above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,CIN,surface,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,CRAIN,surface,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,CSNOW,surface,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,DPT,2 m above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,DPT,500 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,DPT,700 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,DPT,850 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,DPT,925 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,DZDT,700 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,DZDT,700-500 mb above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,HCDC,high cloud layer,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,HGT,0C isotherm,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,HGT,250 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,HGT,500 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,HGT,700 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,HGT,850 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,HGT,925 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,HGT,cloud base,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,HGT,cloud ceiling,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,HGT,surface,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,HLCY,3000-0 m above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,LCDC,low cloud layer,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,MAXREF,1000 m above ground,,ens spread | process=193,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,MCDC,middle cloud layer,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,MSLET,mean sea level,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,MXUPHL,5000-2000 m above ground,,ens spread | process=193,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,PWAT,entire atmosphere (considered as a single layer),,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,REFD,1000 m above ground,,ens spread | process=193,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,RETOP,entire atmosphere (considered as a single layer),,ens spread | process=193,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,RH,700 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,SOILW,0-0 m below ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,TCDC,entire atmosphere (considered as a single layer),,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,TMP,2 m above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,TMP,250 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,TMP,500 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,TMP,700 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,TMP,850 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,TMP,925 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,TMP,surface,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,TSOIL,0-0 m below ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,UGRD,10 m above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,UGRD,250 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,UGRD,500 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,UGRD,550 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,UGRD,700 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,UGRD,850 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,UGRD,925 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,VGRD,10 m above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,VGRD,250 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,VGRD,500 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,VGRD,550 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,VGRD,700 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,VGRD,850 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,VGRD,925 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,VIS,surface,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,VWSH,0-6000 m above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,VWSH,0-609 m above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,WEASD,surface,1,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,WEASD,surface,3,ens spread,00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,WIND,10 m above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,WIND,250 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,WIND,550 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,WIND,80 m above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,WIND,850 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,WIND,925 mb,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24
+sprd,var discipline=0 center=7 local_table=1 parmcat=6 parm=202,0 m above ground,,ens spread,00Z/f01 00Z/f06 00Z/f12 00Z/f24 00Z/f36 00Z/f48 00Z/f60 12Z/f06 12Z/f24

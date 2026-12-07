@@ -29,3 +29,5 @@ Report expected evolution, timing and geography, model and cycle differences, ph
 - Use [Phase 5 native-grid forcing](docs/phase5-forcing.md) for frontogenesis, Q vectors, isentropic ascent, vapor flux and pressure-layer lapse rates.
 
 - Use [Phase 5 fog and winter diagnostics](docs/phase5-winter.md) for native cloud, snow, precipitation type and soil fields plus sampled wet bulb and gridded freezing crossings.
+
+- Use [Phase 5 REFS guidance](docs/phase5-refs.md) for native ensemble family, threshold and window checks. The compact package is refs; choose refs_extended or pass the exact REFS field identifiers for targeted requests.

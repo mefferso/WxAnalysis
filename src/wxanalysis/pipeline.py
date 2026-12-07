@@ -119,6 +119,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
     station_points = []
     collected = {}
     accumulation_fields = []
+    ensemble_fields = []
     timing.update(range_wait=0.0, decode_and_sample=0.0, netcdf=0.0)
     transfers = {}
     report["grib_range_transfer"] = transfers
@@ -154,7 +155,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                     units = get(handle, "units", "unknown")
                     ensemble = {}
                     if name in ENSEMBLE_FIELDS:
-                        units, ensemble = ensemble_metadata(handle, name, values, source=url)
+                        units, ensemble = ensemble_metadata(handle, name, values, source=url, record=record)
                     if name == "pbl_height" and units == "unknown" and model == "rap":
                         units = "m"  # NCEP local HPBL code 0.3.196.
                     if (name in HOURLY_MAXIMA or name == "uh_2_5km_instant") and units == "unknown":
@@ -232,6 +233,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                                "qc": "pass" if np.isfinite(values[row, col]) else "masked"}
                               for (row, col), station in station_points]
                     table.extend(points)
+                    if ensemble:
+                        ensemble_fields.append({**metadata, "source": url, "variable": true_name})
                     if kind != "hybrid":
                         grid_fields.setdefault(true_name, []).append((level, values, metadata))
                         row, col = np.unravel_index(np.nanargmax(values), values.shape)
@@ -303,6 +306,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
         report["grid_file"] = path.relative_to(root).as_posix()
         report["grid_bytes"] = path.stat().st_size
         timing["netcdf"] = perf_counter() - started
+    if ensemble_fields and report.get("grid_file"):
+        report["ensemble_fields"] = ensemble_fields
     if accumulation_fields and report.get("grid_file"):
         report["accumulation_fields"] = accumulation_fields
     report["extrema"] = extrema
@@ -316,7 +321,7 @@ def routes(spec, package, registry, lead):
     for name in package["parameters"]:
         if name in ENSEMBLE_FIELDS:
             field = ENSEMBLE_FIELDS[name]
-            if field.accumulation_hours and lead % field.accumulation_hours:
+            if field.accumulation_hours and (lead < field.accumulation_hours or lead % field.accumulation_hours):
                 omitted[name] = "source accumulation only ends at multiples of its window"
             else:
                 routed.setdefault(field.product, []).append(name)
