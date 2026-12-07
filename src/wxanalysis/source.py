@@ -22,6 +22,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from .grib import HOURLY_MAXIMA
 from .precipitation import ACCUMULATIONS
 from .range_cache import configured_cache
 from .refs import FIELDS as ENSEMBLE_FIELDS
@@ -184,6 +185,9 @@ def select(records, parameters, levels, cycle, lead):
                 interval = re.fullmatch(rf"(\d+)-{lead} hour acc fcst", record.period)
                 if (not interval or int(interval[1]) >= lead
                         or (ensemble and lead - int(interval[1]) != ensemble.accumulation_hours)):
+                    continue
+            elif name in HOURLY_MAXIMA:
+                if lead <= 0 or record.period != f"{lead - 1}-{lead} hour max fcst":
                     continue
             elif record.period != (f"{lead} hour fcst") and not (lead == 0 and record.period == "anl"):
                 continue
