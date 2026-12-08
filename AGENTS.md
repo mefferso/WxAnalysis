@@ -31,3 +31,7 @@ Report expected evolution, timing and geography, model and cycle differences, ph
 - Use [Phase 5 fog and winter diagnostics](docs/phase5-winter.md) for native cloud, snow, precipitation type and soil fields plus sampled wet bulb and gridded freezing crossings.
 
 - Use [Phase 5 REFS guidance](docs/phase5-refs.md) for native ensemble family, threshold and window checks. The compact package is refs; choose refs_extended or pass the exact REFS field identifiers for targeted requests.
+
+## Phase 5.5 investigation default
+
+Use the [supervised operating workflow](docs/phase55-operations.md) and [REFS audit guidance](docs/phase55-refs.md). Start with the meteorological question and four eligible cycles at common UTC valid times. Pull targeted native 2-D ingredients before requesting vertical profiles or forcing diagnostics. Verify exact field coverage, compare observed radar and station data where available, and explicitly distinguish unavailable or quarantined values from zeros. For profile-only work, use severe_point, thermodynamic_point or fog_point with their corresponding depth requirements. Check model land/water class before comparing coastal point diagnostics.

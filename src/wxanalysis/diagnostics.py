@@ -151,7 +151,27 @@ class NativeDiagnostics:
                                              "MetPy isobaric thermodynamics with below-ground masking")
                            for name, value in values.items()})
 
-    def calculate(self, name):
+    def _smooth(self, field, sigma_km):
+        if sigma_km is None:
+            return field
+        from scipy.ndimage import gaussian_filter
+
+        if not np.isfinite(sigma_km) or sigma_km <= 0:
+            raise ValueError("Smoothing sigma must be positive km")
+        geometry, _ = self.geometry
+        sigma = [1000 * sigma_km / abs(geometry[key].to("m").m) for key in ("dy", "dx")]
+        radius = tuple(int(np.ceil(3 * scale)) for scale in sigma)
+        if any(2 * r + 1 > n for r, n in zip(radius, field.shape[-2:], strict=True)):
+            raise ValueError("Projected domain is too small for the requested Gaussian support")
+        values = field.m
+        finite = np.isfinite(values)
+        weights = gaussian_filter(finite.astype(float), sigma, axes=(-2, -1), radius=radius, mode="constant")
+        smooth = gaussian_filter(np.where(finite, values, 0.), sigma, axes=(-2, -1), radius=radius, mode="constant")
+        return np.where(weights >= 1 - 8 * np.finfo(float).eps, smooth, np.nan) * field.units
+
+    def calculate(self, name, *, smooth_km=None):
+        if smooth_km is not None and name != "frontogenesis":
+            raise ValueError("Smoothing is implemented for frontogenesis and Q vectors")
         geometry, _ = self.geometry
         u, v = self.winds()
         inputs = ("u", "v", "surface_pressure")
@@ -173,6 +193,7 @@ class NativeDiagnostics:
         elif name == "frontogenesis":
             inputs += ("temperature",)
             theta = mp.potential_temperature(self.pressure, self.field("temperature", "K"))
+            theta, u, v = (self._smooth(field, smooth_km) for field in (theta, u, v))
             value = mp.frontogenesis(theta, u, v, **geometry).to("K/m/s")
             method += "; Petterssen 2-D kinematic frontogenesis, positive strengthens the theta gradient"
         elif name == "temperature_advection":
@@ -194,29 +215,36 @@ class NativeDiagnostics:
         if name == "moisture_flux_convergence":
             method += "; single-pressure-level horizontal specific humidity flux convergence, -div(q V)"
         margin = 2 if name == "vorticity_advection" else 1
-        return self.result(value, "u", name, inputs, method, edge_width=margin)
+        return self.result(value, "u", name, inputs, method, edge_width=margin).assign_attrs(
+            smoothing_sigma_projected_km=smooth_km or 0, smoothing="Gaussian inputs, 3 sigma, complete support" if smooth_km else "none")
 
-    def q_vectors(self):
+    def q_vectors(self, *, smooth_km=None, include_geostrophic_wind=False):
         """Unnormalized Q-vector forcing from geopotential-height geostrophic wind."""
         geometry, _ = self.geometry
         lat = self.ds.latitude.values * units.degree
         if np.any(np.abs(lat.m) < 10):
             raise ValueError("Geostrophic forcing requires latitudes at least 10 degrees from the equator")
-        z = self.field("height", "m")
+        z = self._smooth(self.field("height", "m"), smooth_km)
         u, v = mp.geostrophic_wind(z, latitude=lat, **geometry)
-        temp = self.field("temperature", "K")
+        temp = self._smooth(self.field("temperature", "K"), smooth_km)
         qx, qy = mp.q_vector(u, v, temp, self.pressure.to("Pa"), **geometry)
         convergence = -mp.divergence(qx, qy, **geometry)
         inputs = ("height", "temperature", "surface_pressure")
         method = "MetPy Lambert finite differences; geostrophic wind; Q = -(Rd/p) grad(Vg) dot grad(T)"
+        fields = [
+            ("q_vector_grid_x", qx, 2, "positive along projected x"),
+            ("q_vector_grid_y", qy, 2, "positive along projected y"),
+            ("q_vector_convergence", convergence, 3, "positive is -div(Q), consistent with QG ascent forcing"),
+        ]
+        if include_geostrophic_wind:
+            fields.append(("qg_geostrophic_wind_speed", np.hypot(u, v), 1,
+                           "check Rossby scale and speed against actual wind before interpreting QG forcing"))
         return xr.Dataset({
             name: self.result(value, "temperature", name, inputs, method + "; " + definition,
-                              edge_width=edge)
-            for name, value, edge, definition in (
-                ("q_vector_grid_x", qx, 2, "positive along projected x"),
-                ("q_vector_grid_y", qy, 2, "positive along projected y"),
-                ("q_vector_convergence", convergence, 3, "positive is -div(Q), consistent with QG ascent forcing"),
-            )
+                              edge_width=edge).assign_attrs(
+                                  smoothing_sigma_projected_km=smooth_km or 0,
+                                  smoothing="Gaussian inputs, 3 sigma, complete support" if smooth_km else "none")
+            for name, value, edge, definition in fields
         })
 
     def vertical_moisture_flux(self, coordinate):
@@ -271,27 +299,30 @@ class NativeDiagnostics:
             return (lower + fraction * (upper - lower)) * values.units
 
         u, v = map(project, self.winds())
-        q, sources = self.humidity
-        q = project(q)
         dx, dy = mp.geospatial_gradient(p, **geometry)
         ascent = -(u * dx + v * dy)
         template = NativeDiagnostics(self.ds.isel(pressure=0, drop=True))
         template.surface_lineage = self.surface_lineage
         method = ("Unique stable theta crossing; linear interpolation in theta, pressure in log(p); "
                   "steady adiabatic estimate -V dot grad(p) on theta, positive toward lower pressure")
-        inputs = tuple(dict.fromkeys(("temperature", "u", "v", "surface_pressure", *sources)))
+        inputs = ("temperature", "u", "v", "surface_pressure")
         output = {
             "isentropic_pressure": (p, 0),
             "isentropic_ascent": (ascent.to("Pa/s"), 1),
-            "isentropic_specific_humidity": (q, 0),
-            "isentropic_vapor_transport_grid_x": ((q * u).to("m/s"), 0),
-            "isentropic_vapor_transport_grid_y": ((q * v).to("m/s"), 0),
+
         }
-        return xr.Dataset({
-            name: template.result(value, "temperature", name, inputs, method, edge_width=edge)
-            .assign_attrs(isentropic_level_k=theta_k)
-            for name, (value, edge) in output.items()
-        })
+        result = {name: template.result(value, "temperature", name, inputs, method, edge_width=edge)
+                  .assign_attrs(isentropic_level_k=theta_k) for name, (value, edge) in output.items()}
+        if not {"relative_humidity", "specific_humidity"} & set(self.ds):
+            return xr.Dataset(result, attrs={"isentropic_moisture_status": "humidity_input_unavailable"})
+        q, sources = self.humidity
+        q = project(q)
+        for name, value in {"isentropic_specific_humidity": q,
+                            "isentropic_vapor_transport_grid_x": (q * u).to("m/s"),
+                            "isentropic_vapor_transport_grid_y": (q * v).to("m/s")}.items():
+            result[name] = template.result(value, "temperature", name, tuple(dict.fromkeys((*inputs, *sources))),
+                                           method).assign_attrs(isentropic_level_k=theta_k)
+        return xr.Dataset(result)
 
     def pressure_lapse_rate(self, bottom_hpa, top_hpa):
         """Compute a two-surface environmental lapse rate with terrain screening."""
@@ -346,24 +377,33 @@ class NativeDiagnostics:
         crossing = pair & ((t[:-1] < 0) & (t[1:] > 0) | (t[:-1] > 0) & (t[1:] < 0))
         fraction = -t[:-1] / np.where(crossing, t[1:] - t[:-1], np.nan)
         crossings = np.where(crossing, z[:-1] + fraction * depth, np.nan)
-        exact = np.where(finite & (t == 0), z, np.nan)
+        contacts = finite & (t == 0)
+        exact_crossing = np.zeros_like(contacts)
+        exact_crossing[1:-1] = contacts[1:-1] & (t[:-2] * t[2:] < 0)
+        exact = np.where(exact_crossing, z, np.nan)
+        warm = ((t > 0) | ~expected).all(axis=0)
+        cold = ((t < 0) | ~expected).all(axis=0)
         samples = np.concatenate((crossings, exact), axis=0)
         count = np.isfinite(samples).sum(axis=0)
         lowest = np.where(np.isfinite(samples), samples, np.inf).min(axis=0)
         highest = np.where(np.isfinite(samples), samples, -np.inf).max(axis=0)
         method = ("Adjacent-sample 0 C crossings, linear in geopotential height; "
-                  "finite zero crossings counted once, plateaus and incomplete columns masked")
+                  "isolated zero transitions counted once; tangencies reported separately")
         template = NativeDiagnostics(self.ds.isel(pressure=0, drop=True))
         template.surface_lineage = self.surface_lineage
         values = {
+            "freezing_zero_contact_count": np.where(complete, contacts.sum(axis=0), np.nan) * units.dimensionless,
+            "freezing_column_phase": np.where(complete, warm.astype(int) - cold.astype(int), np.nan) * units.dimensionless,
             "freezing_crossing_count": np.where(complete, count, np.nan) * units.dimensionless,
             "freezing_crossing_lowest_msl": np.where(complete & (count > 0), lowest, np.nan) * units.m,
             "freezing_crossing_highest_msl": np.where(complete & (count > 0), highest, np.nan) * units.m,
         }
-        return xr.Dataset({
+        result = xr.Dataset({
             name: template.result(value, "temperature", name, ("temperature", "height", "surface_pressure"), method)
             for name, value in values.items()
         })
+        result.freezing_column_phase.attrs["definition"] = "1 all warm; -1 all cold; 0 mixed or exactly freezing"
+        return result
 
     def layer_moisture_transport(self, bottom_hpa, top_hpa, *, allow_partial=False):
         """Integrate qV dp/g over supported intervals, without terrain extrapolation."""

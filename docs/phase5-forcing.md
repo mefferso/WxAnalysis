@@ -1,5 +1,7 @@
 # Phase 5 native-grid forcing
 
+See the [Phase 5.5 audit and operating workflow](phase55-operations.md) for the current safeguards.
+
 The inputs are the same model, initialization, valid time and physical grid. All pressure-level values require validated matching surface pressure. Native projected x/y axes and PROJ parallel/meridional scale factors feed the MetPy derivative operators. The calculation rotates earth-relative winds to grid components when needed, handles either scanning direction, and applies no spatial smoothing. Finite differences use neighboring native points and leave derivative margins or missing neighbors masked.
 
 | Identifier | Input fields | Supported configurations | Units and interpretation |

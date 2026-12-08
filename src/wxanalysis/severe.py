@@ -32,7 +32,8 @@ def severe_thermodynamics(pressure_pa, temperature_k, specific_humidity, height_
     if 0 < z[0] < 1000 <= z[-1]:
         lapse["lowest_level_to_1000_m_agl"] = float(
             1000 * (t.m[0] - np.interp(1000, z, t.m)) / (1000 - z[0]))
-    result = {"lowest_level_agl_m": float(z[0]), "lapse_rates_k_km": lapse}
+    result = {"lowest_level_agl_m": float(z[0]), "lapse_rates_k_km": lapse,
+              "right_effective_stp_cin": None, "right_effective_stp_status": "inflow_unresolved"}
     for key, parcel in parcels.items():
         result[f"{key}_lcl_agl_m"] = height_for_pressure(parcel["lcl_hpa"], p.m / 100, z)
         result[f"{key}_source_agl_m"] = height_for_pressure(parcel["source_pressure_hpa"], p.m / 100, z)
@@ -69,6 +70,23 @@ def severe_thermodynamics(pressure_pa, temperature_k, specific_humidity, height_
             result["inflow"] = {"base_agl_m": float(z[base]), "top_agl_m": float(z[top]),
                                 "depth_m": float(z[top] - z[base]), "base_hpa": float(p[base].m / 100),
                                 "top_hpa": float(p[top].m / 100)}
+            # The nearest adequately sampled model parcel represents the surface.
+            # Where that parcel fails, require a resolved near-surface exclusion
+            # before labeling the qualifying inflow elevated.
+            if base == 0:
+                attachment = "surface_rooted"
+            elif z[base - 1] > 50 and np.max(np.diff(z[:base + 1])) <= 300:
+                attachment = "elevated"
+            else:
+                attachment = "ambiguous"
+            result["inflow"]["surface_attachment"] = attachment
+            result["right_effective_stp_status"] = {
+                "surface_rooted": "ingredients_unavailable",
+                "elevated": "zero_elevated_inflow",
+                "ambiguous": "surface_attachment_unresolved",
+            }[attachment]
+            if attachment == "elevated":
+                result["right_effective_stp_cin"] = 0.0
             return result
     result["inflow_unavailable"] = (
         "Layer remains open at source search limit" if base is not None
@@ -86,18 +104,20 @@ def _shear(z, u, v, bottom, top):
 def effective_kinematics(p, z, u, v, severe, parcels):
     """Use right-moving Bunkers motion, sampled inflow and MU equilibrium height."""
     motion = storm_kinematics(p, z, u, v)["right_motion_ms"]
-    if motion is None or not np.isfinite(motion).all():
-        raise ValueError("Right-moving Bunkers storm motion is unresolved")
+
     base, top = (severe["inflow"][key] for key in ("base_agl_m", "top_agl_m"))
     if top <= base:
         raise ValueError("Only one native level qualifies; effective inflow depth is unresolved")
-    _, _, esrh = mp.storm_relative_helicity(
-        (z - z[0]) * units.m, u * units("m/s"), v * units("m/s"),
-        (top - base) * units.m, bottom=(base - z[0]) * units.m,
-        storm_u=motion[0] * units("m/s"), storm_v=motion[1] * units("m/s"),
-    )
-    esrh = float(esrh.to("m**2/s**2").m)
-    result = {"right_effective_srh_m2s2": esrh, "right_motion_ms": motion}
+    esrh = None
+    if motion is not None:
+        _, _, esrh = mp.storm_relative_helicity(
+            (z - z[0]) * units.m, u * units("m/s"), v * units("m/s"),
+            (top - base) * units.m, bottom=(base - z[0]) * units.m,
+            storm_u=motion[0] * units("m/s"), storm_v=motion[1] * units("m/s"),
+        )
+        esrh = float(esrh.to("m**2/s**2").m)
+    result = {"right_effective_srh_m2s2": esrh, "right_motion_ms": motion,
+              **{k: severe[k] for k in ("right_effective_stp_cin", "right_effective_stp_status") if k in severe}}
     mu, ml = (parcels[k] for k in ("most_unstable_300hpa", "mixed_100hpa"))
     el = height_for_pressure(mu["el_hpa"], p / 100, z)
     if el is None or mu["open_top"] or el <= top:
@@ -106,10 +126,15 @@ def effective_kinematics(p, z, u, v, severe, parcels):
     midpoint = base + 0.5 * (el - base)
     shear = _shear(z, u, v, base, midpoint)
     result.update(effective_bulk_shear_ms=shear, effective_bulk_shear_top_agl_m=midpoint,
-                  most_unstable_el_agl_m=el,
-                  right_scp=mu["cape_j_kg"] / 1000 * esrh / 50 * (min(shear, 20) / 20 if shear >= 10 else 0))
+                  most_unstable_el_agl_m=el)
+    if esrh is None:
+        result["effective_srh_unavailable"] = "Right-moving Bunkers motion is undefined"
+        return result
+    result["right_scp"] = mu["cape_j_kg"] / 1000 * esrh / 50 * (min(shear, 20) / 20 if shear >= 10 else 0)
     lcl = severe["mixed_100hpa_lcl_agl_m"]
-    if lcl is not None and not ml["open_top"] and ml["el_hpa"] is not None:
+    if (severe["inflow"].get("surface_attachment") == "surface_rooted"
+            and lcl is not None and not ml["open_top"] and ml["el_hpa"] is not None):
+        result["right_effective_stp_status"] = "calculated_surface_rooted"
         shear_term = min(shear, 30) / 20 if shear >= 12.5 else 0
         lcl_term = np.clip((2000 - lcl) / 1000, 0, 1)
         cin_term = np.clip((200 + ml["cin_j_kg"]) / 150, 0, 1)

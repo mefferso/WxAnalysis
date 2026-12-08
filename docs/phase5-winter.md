@@ -1,5 +1,7 @@
 # Phase 5 fog, soil and winter diagnostics
 
+See the [Phase 5.5 audit and operating workflow](phase55-operations.md) for the current safeguards.
+
 | Identifier | Type and model support | Definition and units |
 |---|---|---|
 | soil_moisture_{0,1,4,10,30,60,100,160,300}cm | Native grid and point, HRRR wrfprs, RAP native bgrb, RRFS 2dfld | SOILW proportion at the specified encoded depth. A token like 0.01–0.01 m is a node. Retain model, depth, coastline and packing differences. |

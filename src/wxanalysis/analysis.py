@@ -10,6 +10,7 @@ import xarray as xr
 from .isobaric import IsobaricMask, usable_points
 from .precip_qc import ALL_ACCUMULATIONS, BLOCKED, usable_grid
 from .precipitation import point_integrity, point_intervals
+from .winter import quarantined_wbz, screen_wbz_points
 
 
 def open_grid(root, model, initialization, lead, *, product="grid"):
@@ -25,7 +26,7 @@ def open_grid(root, model, initialization, lead, *, product="grid"):
 
 
 def points_at(table, station, *, parameter=None, native_profile=False, raw_precip=False, raw_pressure=False):
-    subset = table[table.station.eq(station)]
+    subset = screen_wbz_points(table[table.station.eq(station)])
     if native_profile:
         subset = subset[subset.vertical_type.eq("hybrid")]
     if parameter is not None:
@@ -38,7 +39,7 @@ def points_at(table, station, *, parameter=None, native_profile=False, raw_preci
 
 def compare_points(table, parameter):
     """Align by station, valid time, level, units, and accumulation interval."""
-    rows = usable_points(table[table.parameter.eq(parameter)])
+    rows = usable_points(screen_wbz_points(table[table.parameter.eq(parameter)]))
     rows = rows[rows.value.notna()]
     if parameter in ALL_ACCUMULATIONS:
         rows, _ = point_integrity(rows)
@@ -54,12 +55,17 @@ def compare_points(table, parameter):
         raise ValueError("Interpolate independent native profiles to common pressure or height first")
     if rows.empty:
         return pd.DataFrame()
-    return rows.pivot(index=keys + ["window_hours"], columns="guidance", values="value").reset_index()
+    result = rows.pivot(index=keys + ["window_hours"], columns="guidance", values="value").reset_index()
+    if "ensemble_planned_member_count" in rows:
+        columns = ["guidance", "valid_time", "ensemble_member_count", "ensemble_planned_member_count"]
+        available = [key for key in columns if key in rows]
+        result.attrs["ensemble_membership"] = rows.loc[rows.model.eq("refs"), available].drop_duplicates().to_json(orient="records")
+    return result
 
 
 def first_threshold(table, parameter, threshold, *, duration_hours=None):
     """First sampled exceedance. For accumulation, specify window hours and inspect status."""
-    rows = usable_points(table[table.parameter.eq(parameter)])
+    rows = usable_points(screen_wbz_points(table[table.parameter.eq(parameter)]))
     keys = ["model", "initialization", "station", "vertical_type", "vertical_level", "units"]
     if parameter not in ALL_ACCUMULATIONS:
         if duration_hours is not None:
@@ -118,6 +124,23 @@ def difference(left, right, variable, *, left_surface=None, right_surface=None):
         if not left[coordinate].variable.equals(right[coordinate].variable):
             raise ValueError("Grid locations differ; regrid before subtracting")
     a, b = xr.align(left[variable], right[variable], join="exact")
+    if any(quarantined_wbz(ds.attrs.get("model"), field.attrs.get("parameter", variable))
+           for ds, field in ((left, a), (right, b))):
+        raise ValueError("RAP native wet-bulb-zero heights are quarantined")
+    ensemble = a.attrs.get("ensemble_statistic") or b.attrs.get("ensemble_statistic")
+    metadata = {}
+    if ensemble:
+        for key in ("ensemble_product_family", "ensemble_statistic", "threshold_operator_encoded",
+                    "threshold_operator", "threshold", "threshold_units"):
+            if a.attrs.get(key) != b.attrs.get(key):
+                raise ValueError(f"Incompatible REFS {key}")
+        if any(field.attrs.get("step_type") == "accum" for field in (a, b)):
+            for key in ("interval_start", "interval_end"):
+                if not a.attrs.get(key) or a.attrs.get(key) != b.attrs.get(key):
+                    raise ValueError("Ensemble accumulation windows differ")
+        metadata = {f"{side}_{key}": field.attrs[key] for side, field in (("left", a), ("right", b))
+                    for key in ("ensemble_member_count", "ensemble_planned_member_count") if key in field.attrs}
+
     for key in ("units", "vertical_type", "vertical_level", "wind_orientation"):
         if a.attrs.get(key) != b.attrs.get(key):
             raise ValueError(f"Incompatible {key}")
@@ -136,7 +159,7 @@ def difference(left, right, variable, *, left_surface=None, right_surface=None):
     if "pressure" in a.dims or a.attrs.get("vertical_type") in {"isobaricInhPa", "isobaricInPa"}:
         a = IsobaricMask(left, left_surface).apply(a)
         b = IsobaricMask(right, right_surface).apply(b)
-    return (a - b).assign_attrs(units=a.attrs["units"], derived=1)
+    return (a - b).assign_attrs(units=a.attrs["units"], derived=1, **metadata)
 
 
 def read_manifest(root):

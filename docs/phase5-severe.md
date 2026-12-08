@@ -1,5 +1,7 @@
 # Phase 5 severe diagnostics
 
+See the [Phase 5.5 audit and operating workflow](phase55-operations.md) for the current safeguards.
+
 | Field identifier | Type | Verified NOAA products | Layer and interval | Units |
 |---|---|---|---|---|
 | `uh_2_5km_hourly_max` | Native point and grid | HRRR wrfprs, RRFS 2dfld | 2–5 km AGL, maximum over the preceding forecast hour | m² s⁻² |

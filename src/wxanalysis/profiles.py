@@ -131,22 +131,39 @@ def storm_kinematics(pressure_pa, height_agl_m, u_east_ms, v_north_ms, *, wind_o
     p, z, u, v = (np.asarray(a, dtype=float) for a in (pressure_pa, height_agl_m, u_east_ms, v_north_ms))
     if (p.ndim != 1 or p.size < 4 or not p.shape == z.shape == u.shape == v.shape
             or not np.isfinite([p, z, u, v]).all() or np.any(np.diff(p) >= 0)
-            or np.any(p <= 0) or np.any(np.diff(z) <= 0) or z[0] < 0 or z[0] > 50 or z[-1] < 6000):
-        raise ValueError("Require a continuous native sounding from within 50 m AGL through 6 km AGL")
+            or np.any(p <= 0) or np.any(np.diff(z) <= 0) or z[0] < 0 or z[0] > 50):
+        raise ValueError("Require a continuous native sounding starting within 50 m AGL")
     height = (z - z[0]) * units.m
     u, v = u * units("m/s"), v * units("m/s")
     # Bunkers and SRH use height relative to the first observation. Clip their
     # endpoints to actual AGL heights and identify the unresolved surface portion.
-    motions = None
-    if z[-1] - z[0] >= 6000:
-        motions = mp.bunkers_storm_motion(p * units.Pa, u, v, height)
-    right, left, mean = motions if motions is not None else (None, None, None)
+    right = left = mean = None
+    reason = "Insufficient profile depth for the 6 km Bunkers layer"
+    if height[-1].m >= 6000:
+        average = mp.weighted_continuous_average
+        pressure = p * units.Pa
+        mean = units.Quantity.from_list(average(pressure, u, v, height=height, depth=6000 * units.m))
+        low = units.Quantity.from_list(average(pressure, u, v, height=height, depth=500 * units.m))
+        high = units.Quantity.from_list(average(
+            pressure, u, v, height=height, bottom=5500 * units.m, depth=500 * units.m))
+        shear = (high - low).to("m/s").m
+        magnitude = np.hypot(*shear)
+        tolerance = 16 * np.finfo(float).eps * max(1., np.max(np.abs([u.m, v.m])))
+        if magnitude <= tolerance:
+            reason = "Zero Bunkers layer shear leaves storm-motion deviation undefined"
+        else:
+            deviation = 7.5 / magnitude * np.array([shear[1], -shear[0]]) * units("m/s")
+            right, left = mean + deviation, mean - deviation
+            reason = None
     result = {"right_motion_ms": None if right is None else right.m.tolist(),
               "left_motion_ms": None if left is None else left.m.tolist(),
               "mean_motion_ms": None if mean is None else mean.m.tolist(),
               "layer_bottom_agl_m": float(z[0]), "wind_orientation": wind_orientation,
-              "bunkers_layer_agl_m": None if motions is None else [float(z[0]), float(z[0] + 6000)]}
+              "bunkers_layer_agl_m": None if mean is None else [float(z[0]), float(z[0] + 6000)]}
+    result["bunkers_unavailable"] = reason
     for top in (500, 1000, 3000, 6000):
+        if top > z[-1]:
+            continue
         depth = (top - z[0]) * units.m
         du = (np.interp(top, z, u.m) - u.m[0]) * u.units
         dv = (np.interp(top, z, v.m) - v.m[0]) * v.units
@@ -158,7 +175,20 @@ def storm_kinematics(pressure_pa, height_agl_m, u_east_ms, v_north_ms, *, wind_o
     return result
 
 
-def diagnose_native_column(points, *, station, model, initialization, valid_time, grid=None, severe=False):
+def point_representativeness(rows):
+    """Report sampled surface class and geometry when collocated metadata exist."""
+    sample = {}
+    for key in ("sample_distance_m", "requested_lat", "requested_lon", "model_terrain_m", "station_elevation_m"):
+        if key in rows:
+            values = rows[key].dropna().unique()
+            if len(values) == 1 and np.isfinite(values[0]):
+                sample[key] = float(values[0])
+    classes = rows.sample_land_mask.dropna().unique() if "sample_land_mask" in rows else []
+    sample["model_surface_class"] = {0: "water", 1: "land"}.get(classes[0], "unknown") if len(classes) == 1 else "unknown"
+    return sample
+
+
+def diagnose_native_column(points, *, station, model, initialization, valid_time, grid=None, severe=False, boundary_only=False):
     """Calculate parcel and fog metrics with model/cycle/site provenance."""
     rows = points.loc[
         points.station.eq(station) & points.model.eq(model) &
@@ -182,11 +212,15 @@ def diagnose_native_column(points, *, station, model, initialization, valid_time
     result = {"station": station, "model": model, "initialization": initialization, "valid_time": valid_time,
               **locations.iloc[0].to_dict(), "native_levels": len(column), "derived": True,
               "source_parameters": fields, "method": "See docs/capabilities.md for parcel and column methods",
-              "parcel": parcel_diagnostics(p, t, q)}
+              "representativeness": point_representativeness(selected)}
+    if not boundary_only:
+        result["parcel"] = parcel_diagnostics(p, t, q)
     try:
         result["boundary_layer"] = boundary_layer(p, t, q, z)
     except ValueError as exc:
         result["boundary_layer_unavailable"] = str(exc)
+    if boundary_only:
+        return result
     try:
         result["kinematics"] = _native_kinematics(rows, selected, column.index, p, z, grid)
     except ValueError as exc:

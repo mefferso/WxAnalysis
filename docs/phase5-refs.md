@@ -1,5 +1,7 @@
 # Phase 5 NOAA REFS CONUS
 
+See the [Phase 5.5 REFS remedies](phase55-refs.md) for current comparator and conditional-statistic definitions.
+
 The native inventory audit queried all eight operational [NOAA REFS CONUS product families](https://www.nco.ncep.noaa.gov/pmb/products/refs/) for December 6, 2026 00 UTC f01/f06/f12/f24/f36/f48/f60 and 12 UTC f06/f24. The [inventory CSV](phase5-refs-inventory.csv) groups 404 distinct mnemonic, level, window and tag definitions from 72 NOAA inventories. Recover an original inventory at the URL below, substituting the cycle, forecast hour and family from the CSV.
 
 ```text
@@ -17,10 +19,10 @@ All are native NOAA REFS CONUS grid and point samples. The [YAML registry](../co
 | refs_uh_2_5km_pmm, refs_uh_2_5km_spread | pmmn, sprd | MXUPHL for 2–5 km AGL, m² s⁻² |
 | refs_uh_2_5km_nbhd_gt_{25,75,150} | prob neighborhood | MXUPHL greater than the named m² s⁻². The ensemble file uses forecast lead and does not encode the member maximum window. |
 | refs_cape_ml90_{mean,spread}, refs_cin_ml90_{mean,spread} | mean, sprd | 90–0 hPa pressure offset above ground, J kg⁻¹. Signed CIN means are retained. |
-| refs_cape_ml90_gt_{500,1000,1500,2000,3000}, refs_cin_ml90_lt_{0,neg_50,neg_100,neg_400} | prob point | Explicit greater-than CAPE and less-than CIN thresholds on the same native parcels |
+| refs_cape_ml90_gt_{500,1000,1500,2000,3000}, refs_cin_ml90_lt_{0,neg_50,neg_100,neg_400} | prob point | Encoded greater-than CAPE and less-than CIN thresholds. Read the separately reported inclusive producer-reference comparator. |
 | refs_srh_0_3km_{mean,spread}, refs_srh_0_3km_gt_{100,200,400} | mean, sprd, prob point | 0–3 km AGL SRH, m² s⁻² |
-| refs_visibility_{mean,spread}, refs_visibility_below_{400,800,1600,3200,4829,6400,8049}m | mean, sprd, prob point | Surface visibility, m |
-| refs_ceiling_{mean,spread}, refs_ceiling_below_{152p4,305,610,915,1372,1830,3050}gpm | mean, sprd, prob point | NOAA cloud ceiling, gpm |
+| refs_visibility_{mean,spread}, refs_visibility_below_{400,800,1600,3200,4829,6400,8049}m | mean, sprd, prob point | Surface visibility, m. Moments are conditional per the tagged producer. |
+| refs_ceiling_{mean,spread}, refs_ceiling_below_{152p4,305,610,915,1372,1830,3050}gpm | mean, sprd, prob point | NOAA cloud ceiling, gpm. Moments are conditional and referenced to AGL per the tagged producer. |
 | refs_wind_10m_{mean,spread}, refs_wind_10m_nbhd_gt_{10p3,15p4,18p01,20p6,25p72,30p9}ms | mean, sprd, prob neighborhood | 10 m wind speed, m s⁻¹ |
 | refs_temperature_2m_{mean,spread}, refs_temperature_below_freezing | mean, sprd, prob point | 2 m temperature, K, with probability for T < 273.15 K |
 | refs_qpf_mean_{1,3}h | avrg | NOAA mean–PMM blend, kg m⁻² |

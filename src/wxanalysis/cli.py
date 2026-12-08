@@ -101,9 +101,13 @@ def main():
         for point in args.point:
             name, lat, lon, elevation = point.split(",")
             stations[name] = [float(lat), float(lon), float(elevation)]
-        if args.vertical == "pressure" or not any(
-            south <= lat <= north and west <= lon <= east for lat, lon, _ in stations.values()
-        ):
+        in_domain = any(south <= lat <= north and west <= lon <= east for lat, lon, _ in stations.values())
+        if args.package in {"severe_point", "thermodynamic_point", "fog_point"}:
+            if not all("native" in models[name] for name in names):
+                raise ValueError("Native point packages require HRRR or RAP")
+            if args.vertical == "pressure" or not in_domain:
+                raise ValueError("Native point packages require --vertical selected and a station or --point within the domain")
+        if args.vertical == "pressure" or not in_domain:
             package["native_levels"] = []
         exact = {}
         for value in args.exact:
