@@ -172,6 +172,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                     ensemble = {}
                     if name in ENSEMBLE_FIELDS:
                         units, ensemble = ensemble_metadata(handle, name, values, source=url, record=record)
+                        if "probability_normalized_endpoint" in ensemble:
+                            values = np.where(np.isfinite(values), ensemble["probability_normalized_endpoint"], np.nan)
                     if name == "pbl_height" and units == "unknown" and model == "rap":
                         units = "m"  # NCEP local HPBL code 0.3.196.
                     if (name in HOURLY_MAXIMA or name == "uh_2_5km_instant") and units == "unknown":
@@ -275,7 +277,11 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                 report["missing"].append({"parameter": name, "level": pattern})
     report["available"] = {name: sorted(found) for name, found in collected.items()}
     report["errors"] = errors
-    report["status"] = "partial" if report["missing"] or errors else "complete"
+    degraded = [row["parameter"] for row in ensemble_fields
+                if row.get("ensemble_membership_status") == "fewer_than_scheduled"]
+    if degraded:
+        report["reduced_below_scheduled_membership"] = degraded
+    report["status"] = "partial" if report["missing"] or errors or degraded else "complete"
     report["retrieved_at"] = datetime.now(UTC).isoformat()
     for row in table:
         row.update(retrieved_at=report["retrieved_at"], processing_version=__version__)
@@ -339,8 +345,8 @@ def routes(spec, package, registry, lead):
     for name in package["parameters"]:
         if name in ENSEMBLE_FIELDS:
             field = ENSEMBLE_FIELDS[name]
-            if field.accumulation_hours and (lead < field.accumulation_hours or lead % field.accumulation_hours):
-                omitted[name] = "source accumulation only ends at multiples of its window"
+            if field.accumulation_hours and (lead < field.accumulation_hours or (field.accumulation_hours > 1 and lead % 3)):
+                omitted[name] = "no published REFS accumulation at this lead and window"
             else:
                 routed.setdefault(field.product, []).append(name)
         elif name in spec.get("pressure_availability", {}) and not set(package["pressure_hpa"]).intersection(
