@@ -46,3 +46,25 @@ rrfs_severe:
   parameters: [cape_0_3km, uh_2_5km_hourly_max, uh_0_3km_hourly_max, uh_2_5km_instant, effective_srh_native, effective_bulk_shear_u_native, effective_bulk_shear_v_native, effective_right_motion_u_native, effective_right_motion_v_native, critical_angle_native, dcape_native_0_400hpa, parcel_source_pressure_native_mu255]
   pressure_hpa: []
   native_levels: []
+severe_point:
+  parameters: [terrain, land_mask]
+  pressure_hpa: []
+  native_levels: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50]
+thermodynamic_point:
+  parameters: [terrain, land_mask]
+  pressure_hpa: []
+  native_levels: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50]
+  native_parameters: [native_pressure, native_temperature, native_specific_humidity, native_height]
+fog_point:
+  parameters: [terrain, land_mask]
+  pressure_hpa: []
+  native_levels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  native_parameters: [native_pressure, native_temperature, native_specific_humidity, native_height]
+forcing_qg:
+  parameters: [surface_pressure, temperature, height]
+  pressure_hpa: [850, 700, 500]
+  native_levels: []
+forcing_front:
+  parameters: [surface_pressure, temperature, u, v]
+  pressure_hpa: [925, 850, 700]
+  native_levels: []

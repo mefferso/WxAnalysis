@@ -23,6 +23,7 @@ from .precip_qc import ALL_ACCUMULATIONS, grid_integrity, packing_uncertainty
 from .precipitation import ACCUMULATIONS, WATER_UNITS, point_integrity
 from .provenance import physical_grid_id
 from .isobaric import audit_pressure
+from .winter import quarantined_wbz
 from .refs import FIELDS as ENSEMBLE_FIELDS, ensemble_metadata
 from .grib import HOURLY_MAXIMA, SNOW_ACCUMULATIONS, Grid, fields, get, identity
 from .source import download, index, inventory_digest, object_revision, product_url, ranges, select
@@ -136,6 +137,7 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
     collected = {}
     accumulation_fields = []
     ensemble_fields = []
+    quarantined_fields = []
     timing.update(range_wait=0.0, decode_and_sample=0.0, netcdf=0.0)
     transfers = {}
     report["grib_range_transfer"] = transfers
@@ -247,23 +249,32 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
                         "grib_parameter": ".".join(str(get(handle, k)) for k in
                                                    ("discipline", "parameterCategory", "parameterNumber")),
                     }
+                    quarantine = quarantined_wbz(model, name)
+                    if quarantine:
+                        metadata["qc"] = "quarantined_native_wbz"
+                        quarantined_fields.append({"parameter": name, "source": url, "offset": record.offset,
+                                                   "raw_finite_cells": int(np.isfinite(values).sum()),
+                                                   "usable_cells": 0, "reason": "native RAP WBZ contradicts collocated profiles"})
                     points = [{**context, **metadata, **station,
                                "value": float(values[row, col]),
                                **({"sample_grid_index": (row, col)} if kind == "isobaricInhPa" else {}),
-                               "qc": "pass" if np.isfinite(values[row, col]) else "masked"}
+                               "qc": metadata["qc"] if np.isfinite(values[row, col]) else "masked",
+                               **({"raw_value": float(values[row, col]), "value": np.nan} if quarantine else {})}
                               for (row, col), station in station_points]
                     table.extend(points)
                     if ensemble:
                         ensemble_fields.append({**metadata, "source": url, "variable": true_name})
                     if kind != "hybrid":
                         grid_fields.setdefault(true_name, []).append((level, values, metadata))
+                    if kind != "hybrid" and not quarantine:
                         row, col = np.unravel_index(np.nanargmax(values), values.shape)
                         extrema.append({**context, **metadata, "variable": true_name, "minimum": float(np.nanmin(values)),
                                         "maximum": float(values[row, col]),
                                         "max_lat": float(grid.latitude[row, col]),
                                         "max_lon": float(grid.longitude[row, col])})
                     seen_fields.add(key)
-                    collected.setdefault(name, set()).add(record.level)
+                    if not quarantine:
+                        collected.setdefault(name, set()).add(record.level)
                 except (ValueError, ec.CodesInternalError) as exc:
                     errors.append(f"{name} / {record.level}: {exc}")
             path.unlink()
@@ -276,6 +287,8 @@ def process_product(root, model, product, spec, cycle, lead, bounds, stations,
             if not any(re.fullmatch(pattern, actual) for actual in collected.get(name, [])):
                 report["missing"].append({"parameter": name, "level": pattern})
     report["available"] = {name: sorted(found) for name, found in collected.items()}
+    if quarantined_fields:
+        report["quarantined_fields"] = quarantined_fields
     report["errors"] = errors
     degraded = [row["parameter"] for row in ensemble_fields
                 if row.get("ensemble_membership_status") == "fewer_than_scheduled"]
